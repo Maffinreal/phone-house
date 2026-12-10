@@ -2,70 +2,179 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Мой мир 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Мой мир 3D — телефонная книга</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-  canvas{display:block}
-  #panel{position:fixed;left:10px;top:10px;bottom:10px;width:280px;max-width:86vw;overflow-y:auto;box-sizing:border-box;background:rgba(255,255,255,.95);border-radius:16px;padding:12px 14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.2);color:#222;font-size:14px;z-index:5}
-  #panel h2{font-size:16px;margin:6px 0 4px}
-  #panel h3{font-size:14px;margin:12px 0 6px}
+  :root{--blue:#3d8fd6;--ink:#222;--card:rgba(255,255,255,.96)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#bfe6ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+  canvas{display:block;touch-action:none}
+  input,select,textarea{-webkit-user-select:text;user-select:text}
+  button{font-family:inherit}
+  .hidden{display:none!important}
+
+  /* верхняя полоса с местами */
+  #top{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:5;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  #top::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:0;border-radius:18px;padding:9px 14px;background:rgba(255,255,255,.93);color:#234;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+  .chip.on{background:var(--blue);color:#fff}
+
+  /* кнопки справа внизу */
+  #fab{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px}
+  .fabBtn{border:0;border-radius:24px;padding:13px 18px;font-size:15px;font-weight:700;color:#fff;background:var(--blue);box-shadow:0 3px 12px rgba(0,0,0,.28);cursor:pointer}
+  .fabBtn.green{background:#2fa66a}
+
+  /* панель меню */
+  #panel{position:fixed;left:10px;top:58px;bottom:10px;width:310px;max-width:92vw;overflow-y:auto;background:var(--card);border-radius:16px;padding:10px 12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.22);font-size:14px;z-index:7;touch-action:pan-y}
+  #panel h2{font-size:16px;margin:10px 0 4px}
   #panel label{display:block;margin:8px 0 2px}
   #panel label span{float:right;color:#666}
   #panel input[type=range]{width:100%;margin:0}
-  #panel button{width:100%;margin:5px 0;padding:10px;border:0;border-radius:10px;background:#3d8fd6;color:#fff;font-size:14px;cursor:pointer}
-  #panel button.danger{background:#e76f51}
-  #panel button.ghost{background:#e5e5e5;color:#333}
-  #panel ul{list-style:none;padding:0;margin:0;max-height:160px;overflow-y:auto}
-  #panel li{padding:6px 8px;background:#f2f6fa;border-radius:8px;margin:4px 0}
-  #toggle{position:fixed;left:10px;bottom:10px;z-index:6;display:none;padding:10px 16px;border:0;border-radius:12px;background:#3d8fd6;color:#fff;font-size:15px;cursor:pointer}
-  #hint{position:fixed;right:12px;bottom:12px;background:rgba(0,0,0,.45);color:#fff;padding:7px 12px;border-radius:14px;font-size:12px;pointer-events:none;z-index:4}
-  #err{position:fixed;left:8px;right:8px;top:8px;background:#b00020;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:20;white-space:pre-wrap;word-break:break-word}
+  #panel .tabs{display:flex;gap:4px;margin-bottom:6px;position:sticky;top:-10px;background:var(--card);padding:10px 0 4px;z-index:1}
+  #panel .tab{flex:1;border:0;border-radius:10px;padding:9px 4px;background:#e8eef4;color:#345;font-size:13px;font-weight:600;cursor:pointer}
+  #panel .closeTab{flex:0 0 44px;background:#f3d9d3;color:#a33}
+  #panel .tab.on{background:var(--blue);color:#fff}
+  .btn{display:block;width:100%;margin:5px 0;padding:11px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:14px;cursor:pointer;text-align:center;text-decoration:none}
+  .btn.danger{background:#e76f51}
+  .btn.ghost{background:#e5e5e5;color:#333}
+  #panel ul{list-style:none;padding:0;margin:0}
+  #panel li.item{padding:6px 8px;background:#f2f6fa;border-radius:8px;margin:4px 0}
+  #panel li.group{margin:12px 0 2px;font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#678}
+  #panel li.contact{display:flex;align-items:center;gap:10px;padding:9px 8px;background:#f2f6fa;border-radius:10px;margin:4px 0;cursor:pointer}
+  .dot{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
+  #panel li.contact small{display:block;color:#789;font-size:12px}
+  #panel .hintTxt{color:#678;font-size:12px;margin:6px 0}
+
+  /* карточка контакта */
+  #card{position:fixed;z-index:9;right:12px;top:58px;width:330px;max-width:calc(100vw - 24px);background:var(--card);border-radius:18px;padding:14px 16px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+  #card .head{display:flex;gap:12px;align-items:center}
+  #card .dot{width:52px;height:52px;font-size:22px}
+  #card h3{margin:0;font-size:18px}
+  #card .sub{color:#567;font-size:13px;margin-top:2px}
+  #card .close{margin-left:auto;align-self:flex-start;border:0;background:#eef2f6;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}
+  #card .badge{display:inline-block;background:#fff3c4;color:#7a5b00;font-size:11px;padding:2px 7px;border-radius:8px;margin-left:6px;vertical-align:middle}
+  #card .note{margin:10px 0 2px;color:#456;font-size:14px}
+  #card .row{margin:10px 0 2px;display:flex;gap:8px;align-items:center;font-size:13px}
+  #card select{flex:1;padding:8px;border-radius:10px;border:1px solid #cdd7e0;font-size:14px;background:#fff}
+  #card .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  #card .acts .btn{margin:0;padding:14px 6px;font-weight:700;font-size:15px}
+  #card .acts .off{background:#d9dee3;color:#8a949e;cursor:not-allowed}
+  #card .small{margin-top:8px;font-size:12px;color:#789}
+  #card .foot{margin-top:10px;display:flex;justify-content:flex-end}
+  #card .foot button{border:0;background:none;color:#c2432b;font-size:13px;cursor:pointer;padding:6px}
+
+  /* окно «добавить контакт» */
+  #addDlg{position:fixed;inset:0;z-index:12;background:rgba(10,30,50,.45);display:flex;align-items:center;justify-content:center;padding:10px}
+  #addDlg form{width:380px;max-width:100%;max-height:100%;overflow-y:auto;background:#fff;border-radius:18px;padding:16px;box-shadow:0 10px 36px rgba(0,0,0,.4)}
+  #addDlg h3{margin:0 0 6px;font-size:18px}
+  #addDlg label{display:block;font-size:13px;color:#456;margin-top:10px}
+  #addDlg input,#addDlg select{width:100%;margin-top:3px;padding:11px;font-size:16px;border:1px solid #cdd7e0;border-radius:10px;background:#fff}
+  #addDlg .help{font-size:12px;color:#789;margin-top:3px}
+  #addDlg .error{color:#c2432b;font-size:13px;margin-top:8px;min-height:16px}
+  #addDlg .btns{display:flex;gap:8px;margin-top:8px}
+  #addDlg .btns .btn{margin:0}
+
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:max(66px,calc(env(safe-area-inset-bottom) + 56px));background:rgba(0,0,0,.5);color:#fff;padding:7px 12px;border-radius:14px;font-size:12px;pointer-events:none;z-index:4;text-align:center;max-width:90vw}
+  #err{position:fixed;left:8px;right:8px;top:60px;background:#b00020;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:30;white-space:pre-wrap;word-break:break-word}
+
+  @media (max-width:760px){
+    #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:50vh;border-radius:18px 18px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+    #card{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;border-radius:18px 18px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+    #fab{bottom:max(10px,env(safe-area-inset-bottom))}
+    body.sheetOpen #fab,body.sheetOpen #hint{display:none}
+  }
 </style>
 </head>
 <body>
 
+<div id="top"></div>
+
 <div id="panel">
-  <button class="ghost" id="hide">Свернуть панель</button>
+  <div class="tabs">
+    <button class="tab on" data-tab="contacts">Контакты</button>
+    <button class="tab" data-tab="avatar">Я</button>
+    <button class="tab" data-tab="home">Дом</button>
+    <button class="tab closeTab" id="panelClose" aria-label="Закрыть меню">✕</button>
+  </div>
 
-  <h2>Аватар</h2>
-  <label>Рост <span id="v_h"></span></label>
-  <input type="range" id="s_h" min="0.8" max="1.3" step="0.01" value="1">
-  <label>Размер головы <span id="v_head"></span></label>
-  <input type="range" id="s_head" min="0.7" max="1.5" step="0.01" value="1">
-  <label>Размер глаз <span id="v_eye"></span></label>
-  <input type="range" id="s_eye" min="0.5" max="1.8" step="0.01" value="1">
-  <label>Цвет кожи <span id="v_skin"></span></label>
-  <input type="range" id="s_skin" min="0" max="360" step="1" value="30">
-  <label>Цвет волос <span id="v_hair"></span></label>
-  <input type="range" id="s_hair" min="0" max="360" step="1" value="25">
-  <label>Цвет одежды <span id="v_cloth"></span></label>
-  <input type="range" id="s_cloth" min="0" max="360" step="1" value="210">
+  <section id="tab_contacts">
+    <ul id="contactList"></ul>
+    <p class="hintTxt">Нажми на имя — камера найдёт человека в его месте. Всё хранится только в этом браузере (localStorage).</p>
+    <button class="btn ghost" id="resetDemo">Вернуть демо-контакты</button>
+  </section>
 
-  <h2>Гостиная</h2>
-  <button id="addSofa">Добавить диван</button>
-  <button id="addTv">Добавить телевизор</button>
-  <button class="danger" id="removeLast">Убрать последнюю вещь</button>
+  <section id="tab_avatar" class="hidden">
+    <h2>Мой аватар</h2>
+    <label>Рост <span id="v_h"></span></label>
+    <input type="range" id="s_h" min="0.8" max="1.3" step="0.01" value="1">
+    <label>Размер головы <span id="v_head"></span></label>
+    <input type="range" id="s_head" min="0.7" max="1.5" step="0.01" value="1">
+    <label>Размер глаз <span id="v_eye"></span></label>
+    <input type="range" id="s_eye" min="0.5" max="1.8" step="0.01" value="1">
+    <label>Цвет кожи <span id="v_skin"></span></label>
+    <input type="range" id="s_skin" min="0" max="360" step="1" value="30">
+    <label>Цвет волос <span id="v_hair"></span></label>
+    <input type="range" id="s_hair" min="0" max="360" step="1" value="25">
+    <label>Цвет одежды <span id="v_cloth"></span></label>
+    <input type="range" id="s_cloth" min="0" max="360" step="1" value="210">
+  </section>
 
-  <h3>Вещи в комнате</h3>
-  <ul id="list"></ul>
+  <section id="tab_home" class="hidden">
+    <h2>Гостиная</h2>
+    <button class="btn" id="addSofa">Добавить диван</button>
+    <button class="btn" id="addTv">Добавить телевизор</button>
+    <button class="btn danger" id="removeLast">Убрать последнюю вещь</button>
+    <h2>Вещи в комнате</h2>
+    <ul id="list"></ul>
+  </section>
 </div>
 
-<button id="toggle">Меню</button>
-<div id="hint">Крути пальцем · щипок или колесо — приблизить</div>
+<div id="fab">
+  <button class="fabBtn" id="menuBtn">☰ Меню</button>
+  <button class="fabBtn green" id="addBtn">＋ Контакт</button>
+</div>
+
+<div id="hint">Крути — вращать · щипок/колесо — приблизить · тап по человечку — карточка</div>
+
+<div id="card" class="hidden" role="dialog" aria-label="Карточка контакта"></div>
+
+<div id="addDlg" class="hidden">
+  <form id="addForm" autocomplete="off" novalidate>
+    <h3>Новый контакт</h3>
+    <label>Имя
+      <input id="f_name" maxlength="40" placeholder="Например, Аня из клуба">
+    </label>
+    <label>Где познакомились (место в мире)
+      <select id="f_place"></select>
+    </label>
+    <label>Телефон
+      <input id="f_phone" type="tel" inputmode="tel" maxlength="24" placeholder="+49 151 23456789">
+      <div class="help">С «+» и кодом страны — тогда сработают WhatsApp, Telegram и Signal.</div>
+    </label>
+    <label>Telegram username
+      <input id="f_user" maxlength="33" placeholder="@username" autocapitalize="none">
+    </label>
+    <label>Заметка (необязательно)
+      <input id="f_note" maxlength="80" placeholder="Например, диджей, любит кофе">
+    </label>
+    <div class="error" id="f_err"></div>
+    <div class="btns">
+      <button type="button" class="btn ghost" id="f_cancel">Отмена</button>
+      <button type="submit" class="btn">Добавить</button>
+    </div>
+  </form>
+</div>
+
 <div id="err"></div>
 
 <script>
-  window.addEventListener('error', e => {
+  function showErr(msg){
     const el = document.getElementById('err');
     el.style.display = 'block';
-    el.textContent = 'Ошибка: ' + (e.message || e.error);
-  });
-  window.addEventListener('unhandledrejection', e => {
-    const el = document.getElementById('err');
-    el.style.display = 'block';
-    el.textContent = 'Ошибка: ' + (e.reason && e.reason.message ? e.reason.message : e.reason);
-  });
+    el.textContent = 'Ошибка: ' + msg;
+  }
+  window.addEventListener('error', e => showErr(e.message || e.error));
+  window.addEventListener('unhandledrejection', e => showErr(e.reason && e.reason.message ? e.reason.message : e.reason));
 </script>
 
 <script type="importmap">
@@ -76,34 +185,52 @@
   }
 }
 </script>
-
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// Модели из папки models подключаются по имени файла:
+// Модели из папки models подключаются по имени файла (как в исходнике):
 //   models/sofa.glb  — диван
 //   models/tv.glb    — телевизор
 // Если файла нет, вещь строится из простых фигур.
 
+const $ = id => document.getElementById(id);
+
 // ====== Размеры дома ======
-const ROOM = { w: 4.4, d: 3.6 };          // внутренний размер гостиной
+const ROOM = { w: 4.4, d: 3.6 };
 const WALL = 0.2;
-const FH = 3;                              // высота этажа
+const FH = 3;
 const FLOORS = 3;
-const TW = ROOM.w / 2 + WALL;              // половина ширины башни
-const TD = ROOM.d / 2 + WALL;              // половина глубины башни
+const TW = ROOM.w / 2 + WALL;
+const TD = ROOM.d / 2 + WALL;
+
+// детерминированный «случайный» генератор — деревья всегда стоят на одних местах
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const worldRand = mulberry32(20261122);
 
 // ====== Сцена ======
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfe6ff);
-scene.fog = new THREE.Fog(0xbfe6ff, 45, 110);
+scene.fog = new THREE.Fog(0xbfe6ff, 150, 330);
 
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 300);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 600);
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (e) {
+  showErr('WebGL недоступен в этом браузере — 3D-мир не нарисуется. ' + (e.message || ''));
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
 scene.add(new THREE.HemisphereLight(0xfff6e5, 0x6a9a3a, 1.4));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.5);
@@ -117,7 +244,6 @@ gradTex.needsUpdate = true;
 const toon = color => new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b1b2f, side: THREE.BackSide });
 
-// Добавляет меш; outline=true делает тёмный контур
 function part(geo, mat, parent, x = 0, y = 0, z = 0, outline = true) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
@@ -129,8 +255,37 @@ function part(geo, mat, parent, x = 0, y = 0, z = 0, outline = true) {
   }
   return m;
 }
+const box = (w, h, d, mat, parent, x, y, z, outline = true) =>
+  part(new THREE.BoxGeometry(w, h, d), mat, parent, x, y, z, outline);
 
-// ====== Земля, трава, дорожка ======
+// Подпись-табличка (спрайт с текстом)
+function makeLabel(text, { h = 1, bg = 'rgba(255,255,255,.95)', fg = '#233', font = 56, pad = 26, border = null, depth = false } = {}) {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  const f = `700 ${font}px "Segoe UI", system-ui, "Noto Sans", sans-serif`;
+  g.font = f;
+  const w = Math.ceil(g.measureText(text).width) + pad * 2;
+  const hh = Math.ceil(font * 1.55);
+  c.width = w; c.height = hh;
+  g.font = f;
+  const r = hh / 2;
+  g.beginPath();
+  g.moveTo(r, 2); g.lineTo(w - r, 2); g.arc(w - r, hh / 2, r - 2, -Math.PI / 2, Math.PI / 2);
+  g.lineTo(r, hh - 2); g.arc(r, hh / 2, r - 2, Math.PI / 2, Math.PI * 1.5);
+  g.closePath();
+  g.fillStyle = bg; g.fill();
+  if (border) { g.lineWidth = 6; g.strokeStyle = border; g.stroke(); }
+  g.fillStyle = fg; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillText(text, w / 2, hh / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: depth, depthWrite: false }));
+  spr.scale.set(h * w / hh, h, 1);
+  spr.renderOrder = 20;
+  return spr;
+}
+
+// ====== Земля и дорожки ======
 function grassTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -138,66 +293,209 @@ function grassTexture() {
   g.fillStyle = '#7ccf55';
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 2500; i++) {
-    g.fillStyle = `hsl(${92 + Math.random() * 25},55%,${45 + Math.random() * 20}%)`;
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3 + Math.random() * 4);
+    g.fillStyle = `hsl(${92 + worldRand() * 25},55%,${45 + worldRand() * 20}%)`;
+    g.fillRect(worldRand() * 256, worldRand() * 256, 2, 3 + worldRand() * 4);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(24, 24);
+  t.repeat.set(40, 40);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(120, 120),
+  new THREE.PlaneGeometry(200, 200),
   new THREE.MeshToonMaterial({ map: grassTexture() })
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 
-part(new THREE.BoxGeometry(1.6, 0.02, 10), toon(0xe9d6a6), scene, 0, 0.01, 7, false);
+const SAND = toon(0xe9d6a6);
+function pathBetween(ax, az, bx, bz, width = 1.6) {
+  const len = Math.hypot(bx - ax, bz - az);
+  const m = box(width, 0.02, len, SAND, scene, (ax + bx) / 2, 0.012, (az + bz) / 2, false);
+  m.rotation.y = Math.atan2(bx - ax, bz - az);
+}
+pathBetween(0, 2.2, 0, 12, 1.6);        // как в исходнике: дорожка от дома
 
-// ====== Деревья и кусты ======
-const trunkMat = toon(0x8a5a33);
-const leafA = toon(0x4caf50);
-const leafB = toon(0x66c46a);
-const bushMat = toon(0x58b85c);
+// ====== Места ======
+// rect — где гуляют контакты, obstacles — круги, которые они обходят
+const PLACES = {
+  home: { title: 'Дом',   color: '#ff8a65', cx: 0,   cz: 0,   rect: [-5.5, 5.5, 3.6, 9.5],    obstacles: [{ x: -3.2, z: 4.4, r: 0.5 }, { x: 3.2, z: 4.4, r: 0.5 }], view: [0, 3, 2], dist: 19 },
+  club: { title: 'Клуб',  color: '#b05cff', cx: -15, cz: -2,  rect: [-18.8, -11.2, -4.6, 3.8], obstacles: [{ x: -15, z: -4.6, r: 1.7 }, { x: -18.4, z: -4.7, r: 0.8 }, { x: -11.6, z: -4.7, r: 0.8 }], view: [-15, 1.5, -1], dist: 17 },
+  cafe: { title: 'Кафе',  color: '#e0883a', cx: 15,  cz: -1,  rect: [11.3, 18.7, -2.2, 7.2],   obstacles: [{ x: 13.2, z: -3.0, r: 0.9 }, { x: 15, z: -3.0, r: 0.9 }, { x: 16.8, z: -3.0, r: 0.9 }, { x: 12.4, z: 4.6, r: 0.8 }, { x: 17.6, z: 4.6, r: 0.8 }], view: [15, 1.5, 1.5], dist: 17 },
+  work: { title: 'Работа', color: '#3a7bd5', cx: 14, cz: -18, rect: [9.5, 18.5, -13.8, -9.4],  obstacles: [{ x: 17.5, z: -11.5, r: 1.1 }, { x: 10.2, z: -11.5, r: 0.5 }], view: [14, 2, -14], dist: 20 },
+  park: { title: 'Парк',  color: '#3ea35a', cx: -14, cz: -18, rect: [-21, -8, -23, -12],       obstacles: [{ x: -15.5, z: -18, r: 3.3 }, { x: -10.5, z: -14.5, r: 0.9 }, { x: -20, z: -21, r: 0.9 }, { x: -9.5, z: -21.5, r: 0.9 }, { x: -19.5, z: -13.8, r: 0.9 }], view: [-14, 1.5, -17], dist: 20 }
+};
+const PLACE_KEYS = Object.keys(PLACES);
 
-function makeTree(x, z, s) {
+function placeGroup(key) {
+  const p = PLACES[key];
+  const g = new THREE.Group();
+  g.position.set(p.cx, 0, p.cz);
+  scene.add(g);
+  return g;
+}
+function addSign(key, y, h = 1.5) {
+  const p = PLACES[key];
+  const s = makeLabel(p.title, { h, bg: p.color, fg: '#fff', font: 64, pad: 34, border: '#ffffff' });
+  s.position.set(p.cx, y, p.cz);
+  scene.add(s);
+  return s;
+}
+
+// --- Клуб ---
+const clubTiles = [];
+{
+  const g = placeGroup('club');
+  const W = 9, D = 7, H = 4.4;
+  const wallM = toon(0x4a3a8a), dark = toon(0x2a2250);
+  box(W, 0.15, D, dark, g, 0, 0.07, 0);
+  for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 4; iz++) {
+    const mat = clubTiles[(ix + iz) % 4] || (clubTiles[(ix + iz) % 4] = new THREE.MeshBasicMaterial({ color: 0xff00aa }));
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.03, 0.98), mat);
+    t.position.set(-3.5 + ix, 0.16, -0.5 + iz - 0.0);
+    g.add(t);
+  }
+  box(W, H, 0.3, wallM, g, 0, H / 2, -D / 2);
+  box(0.3, H, D, wallM, g, -W / 2, H / 2, 0);
+  box(0.3, H, D, wallM, g, W / 2, H / 2, 0);
+  // диджейский пульт и колонки
+  box(3, 1, 0.9, toon(0x1a1a2e), g, 0, 0.6, -D / 2 + 0.9);
+  box(0.9, 0.12, 0.5, toon(0x66ffcc), g, -0.8, 1.16, -D / 2 + 0.9, false);
+  box(0.9, 0.12, 0.5, toon(0xff66cc), g, 0.8, 1.16, -D / 2 + 0.9, false);
+  for (const sx of [-1, 1]) {
+    box(1, 1.9, 0.9, toon(0x15151f), g, sx * 3.6, 1.0, -D / 2 + 0.8);
+    part(new THREE.CircleGeometry(0.32, 16), toon(0x555566), g, sx * 3.6, 0.7, -D / 2 + 1.26, false);
+    part(new THREE.CircleGeometry(0.2, 16), toon(0x555566), g, sx * 3.6, 1.45, -D / 2 + 1.26, false);
+  }
+  // диско-шар
+  box(0.08, 1.1, 0.08, toon(0x888899), g, 0, H - 0.55, 0.4, false);
+  const ball = part(new THREE.IcosahedronGeometry(0.55, 1), new THREE.MeshStandardMaterial({ color: 0xdfe8ff, flatShading: true, metalness: 0.7, roughness: 0.25 }), g, 0, H - 1.4, 0.4);
+  ball.userData.spin = true;
+  clubTiles.ball = ball;
+  const l1 = new THREE.PointLight(0xff3da8, 18, 12, 1.6); l1.position.set(-2.5, 3.6, 1.8); g.add(l1);
+  const l2 = new THREE.PointLight(0x33c9ff, 18, 12, 1.6); l2.position.set(2.5, 3.6, 1.8); g.add(l2);
+  clubTiles.lights = [l1, l2];
+}
+addSign('club', 6.4, 1.5);
+
+// --- Кафе ---
+{
+  const g = placeGroup('cafe');
+  const W = 8, D = 5.5, H = 3.4;
+  const wall = toon(0xffe0b2), wood = toon(0xc89a6a);
+  box(W, 0.15, D, wood, g, 0, 0.07, 0);
+  box(W, H, 0.3, wall, g, 0, H / 2, -D / 2);
+  box(0.3, H, D, wall, g, -W / 2, H / 2, 0);
+  box(0.3, H, D, wall, g, W / 2, H / 2, 0);
+  // стойка и кофемашина
+  box(5.2, 1.05, 0.8, toon(0x8a5a33), g, 0, 0.6, -D / 2 + 0.85);
+  box(0.7, 0.5, 0.5, toon(0xcfd8dc), g, 1.2, 1.4, -D / 2 + 0.85);
+  part(new THREE.CylinderGeometry(0.16, 0.13, 0.22, 10), toon(0xffffff), g, -0.8, 1.2, -D / 2 + 0.85);
+  // полосатый навес
+  for (let i = 0; i < 8; i++) {
+    const s = box(1, 0.12, 1.3, toon(i % 2 ? 0xffffff : 0xe74c3c), g, -3.5 + i, 3.55, D / 2 + 0.55);
+    s.rotation.x = 0.2;
+  }
+  // столики снаружи
+  for (const tx of [-2.6, 2.6]) {
+    part(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), toon(0x666666), g, tx, 0.5, 5.6);
+    part(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 16), toon(0xffffff), g, tx, 1.0, 5.6);
+    part(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), toon(0x777777), g, tx, 1.1, 5.6, false);
+    part(new THREE.ConeGeometry(1.3, 0.55, 12), toon(tx < 0 ? 0xffb74d : 0x4fc3f7), g, tx, 2.35, 5.6);
+    for (const sx of [-0.95, 0.95]) part(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 10), toon(0xe74c3c), g, tx + sx, 0.25, 5.6);
+  }
+}
+addSign('cafe', 5.6, 1.5);
+
+// --- Работа ---
+{
+  const g = placeGroup('work');
+  const W = 10, D = 7, H = 8;
+  box(W + 2, 0.06, 6.2, toon(0xcfd8dc), g, 0, 0.03, 6.3, false);   // площадка
+  box(W, H, D, toon(0xb0bec5), g, 0, H / 2, 0);
+  box(W + 0.4, 0.4, D + 0.4, toon(0x607d8b), g, 0, H + 0.2, 0);
+  const glass = new THREE.MeshBasicMaterial({ color: 0x9fdcff });
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    if (r === 0 && (c === 1 || c === 2)) continue;
+    box(1.5, 1.4, 0.06, glass, g, -3.6 + c * 2.4, 1.9 + r * 2.2, D / 2 + 0.03);
+  }
+  box(2.2, 2.6, 0.08, toon(0x37474f), g, 0, 1.3, D / 2 + 0.05);
+  box(2.6, 0.25, 0.9, toon(0x37474f), g, 0, 2.8, D / 2 + 0.35);
+  // флагшток
+  part(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 8), toon(0x888888), g, -4.2, 2.1, 7.0, false);
+  box(1.1, 0.7, 0.04, toon(0xff7043), g, -3.65, 3.8, 7.0, false);
+  // скамейка
+  box(2, 0.12, 0.6, toon(0x8a5a33), g, 3.5, 0.5, 7.0);
+  box(2, 0.5, 0.1, toon(0x8a5a33), g, 3.5, 0.85, 6.75);
+}
+addSign('work', 10.2, 1.5);
+
+// --- Парк ---
+const trunkMat = toon(0x8a5a33), leafA = toon(0x4caf50), leafB = toon(0x66c46a), bushMat = toon(0x58b85c);
+function makeTree(x, z, s, parent = scene) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  g.rotation.y = Math.random() * 6;
+  g.rotation.y = worldRand() * 6;
   part(new THREE.CylinderGeometry(0.2 * s, 0.28 * s, 1.6 * s, 10), trunkMat, g, 0, 0.8 * s, 0);
   part(new THREE.IcosahedronGeometry(1.2 * s, 1), leafA, g, 0, 2.3 * s, 0);
   part(new THREE.IcosahedronGeometry(0.8 * s, 1), leafB, g, 0.5 * s, 3 * s, 0.2 * s);
-  scene.add(g);
+  parent.add(g);
 }
 function makeBush(x, z, s) {
   const m = part(new THREE.SphereGeometry(0.6 * s, 14, 10), bushMat, scene, x, 0.3 * s, z);
   m.scale.set(1, 0.8, 1);
 }
+{
+  const park = PLACES.park;
+  const pond = part(new THREE.CylinderGeometry(3.0, 3.0, 0.06, 28), new THREE.MeshToonMaterial({ color: 0x5ec6ff, gradientMap: gradTex }), scene, -15.5, 0.04, -18, false);
+  part(new THREE.TorusGeometry(3.05, 0.14, 8, 32), toon(0xd7c9a8), scene, -15.5, 0.06, -18, false).rotation.x = Math.PI / 2;
+  park.pond = pond;
+  for (const [x, z, s] of [[-20, -21, 1.0], [-9.5, -21.5, 1.1], [-19.5, -13.8, 0.9]]) makeTree(x, z, s);
+  // скамейка
+  const bench = new THREE.Group(); bench.position.set(-10.5, 0, -14.5); bench.rotation.y = -0.5; scene.add(bench);
+  box(2, 0.12, 0.6, toon(0x8a5a33), bench, 0, 0.5, 0);
+  box(2, 0.5, 0.1, toon(0x8a5a33), bench, 0, 0.85, -0.25);
+  // цветы
+  const fl = [0xff6b9d, 0xffd166, 0xffffff, 0xb388ff];
+  for (let i = 0; i < 14; i++) {
+    const a = worldRand() * 6.28, rr = 3.6 + worldRand() * 0.8;
+    part(new THREE.SphereGeometry(0.14, 8, 6), toon(fl[i % 4]), scene, -15.5 + Math.cos(a) * rr, 0.16, -18 + Math.sin(a) * rr, false);
+  }
+  // фонарь
+  part(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), toon(0x333333), scene, -12.5, 1.3, -13.2, false);
+  part(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }), scene, -12.5, 2.7, -13.2, false);
+}
+addSign('park', 5.2, 1.5);
+
+// --- Подпись у дома ---
+addSign('home', 12.8, 1.4);
+
+// --- Деревья и кусты вокруг (не заходят на места) ---
+function inAnyPlace(x, z) {
+  if (Math.hypot(x, z) < 4 || (Math.abs(x) < 3 && Math.abs(z) < 3.5) || (Math.abs(x) < 1.7 && z > 0)) return true;
+  for (const k of PLACE_KEYS) {
+    const [x0, x1, z0, z1] = PLACES[k].rect;
+    if (x > x0 - 5 && x < x1 + 5 && z > z0 - 7 && z < z1 + 4) return true;
+  }
+  return false;
+}
 function freeSpot() {
   let x, z;
-  do {
-    x = (Math.random() - 0.5) * 48;
-    z = (Math.random() - 0.5) * 48;
-  } while (
-    Math.hypot(x, z) < 4 ||
-    (Math.abs(x) < 3 && Math.abs(z) < 3.5) ||
-    (Math.abs(x) < 1.7 && z > 0)
-  );
+  do { x = (worldRand() - 0.5) * 90; z = (worldRand() - 0.5) * 90; } while (inAnyPlace(x, z));
   return [x, z];
 }
-for (let i = 0; i < 14; i++) {
-  const [x, z] = freeSpot();
-  makeTree(x, z, 0.8 + Math.random() * 0.6);
-}
-for (let i = 0; i < 30; i++) {
-  const [x, z] = freeSpot();
-  makeBush(x, z, 0.5 + Math.random() * 0.5);
+for (let i = 0; i < 26; i++) { const [x, z] = freeSpot(); makeTree(x, z, 0.8 + worldRand() * 0.6); }
+for (let i = 0; i < 50; i++) { const [x, z] = freeSpot(); makeBush(x, z, 0.5 + worldRand() * 0.5); }
+
+// Клумбы у дома (они же препятствия для прогулок в «Доме»)
+for (const fx of [-3.2, 3.2]) {
+  part(new THREE.CylinderGeometry(0.4, 0.32, 0.4, 12), toon(0xb5651d), scene, fx, 0.2, 4.4);
+  part(new THREE.SphereGeometry(0.34, 12, 9), toon(0x3f9a45), scene, fx, 0.6, 4.4);
 }
 
 // ====== Дом-башня (гостиная на первом этаже, открыта спереди) ======
-const tower = new THREE.Group();   // сюда же добавляются вещи и аватар
+const tower = new THREE.Group();
 scene.add(tower);
 
 const WALL_MAT = toon(0xfff3e0);
@@ -206,16 +504,17 @@ const WOOD = toon(0xe8b98a);
 const ROOF = toon(0xe26a4f);
 const WIN = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
 
-part(new THREE.BoxGeometry(2 * TW - 0.2, 0.1, 2 * TD - 0.2), WOOD, tower, 0, 0.05, 0, false);
+function addWin(x, y, z, sx, sy, sz) { box(sx, sy, sz, WIN, tower, x, y, z); }
+
+box(2 * TW - 0.2, 0.1, 2 * TD - 0.2, WOOD, tower, 0, 0.05, 0, false);
 
 for (let i = 0; i < FLOORS; i++) {
   const hc = i * FH + FH / 2;
-  part(new THREE.BoxGeometry(2 * TW, FH, WALL), WALL_MAT, tower, 0, hc, -TD + WALL / 2);
-  part(new THREE.BoxGeometry(WALL, FH, 2 * TD), WALL_MAT, tower, -TW + WALL / 2, hc, 0);
-  part(new THREE.BoxGeometry(WALL, FH, 2 * TD), WALL_MAT, tower, TW - WALL / 2, hc, 0);
+  box(2 * TW, FH, WALL, WALL_MAT, tower, 0, hc, -TD + WALL / 2);
+  box(WALL, FH, 2 * TD, WALL_MAT, tower, -TW + WALL / 2, hc, 0);
+  box(WALL, FH, 2 * TD, WALL_MAT, tower, TW - WALL / 2, hc, 0);
   if (i > 0) {
-    // передняя стена есть только у верхних этажей, первый этаж открыт
-    part(new THREE.BoxGeometry(2 * TW, FH, WALL), WALL_MAT, tower, 0, hc, TD - WALL / 2);
+    box(2 * TW, FH, WALL, WALL_MAT, tower, 0, hc, TD - WALL / 2);
     addWin(-1.2, hc, TD + 0.03, 0.9, 1.1, 0.06);
     addWin(1.2, hc, TD + 0.03, 0.9, 1.1, 0.06);
   }
@@ -226,48 +525,36 @@ for (let i = 0; i < FLOORS; i++) {
   addWin(-TW - 0.03, hc, -0.8, 0.06, 1.1, 0.9);
   addWin(TW + 0.03, hc, -0.8, 0.06, 1.1, 0.9);
 }
-// перекрытия между этажами и крыша
-for (let i = 1; i <= FLOORS; i++) {
-  part(new THREE.BoxGeometry(2 * TW + 0.2, 0.15, 2 * TD + 0.2), SLAB, tower, 0, i * FH, 0);
-}
+for (let i = 1; i <= FLOORS; i++) box(2 * TW + 0.2, 0.15, 2 * TD + 0.2, SLAB, tower, 0, i * FH, 0);
 const roof = part(new THREE.ConeGeometry(3.3, 2.2, 4), ROOF, tower, 0, FLOORS * FH + 1.1, 0);
 roof.rotation.y = Math.PI / 4;
 part(new THREE.SphereGeometry(0.15, 12, 10), toon(0xffd166), tower, 0, FLOORS * FH + 2.3, 0);
 
-function addWin(x, y, z, sx, sy, sz) {
-  part(new THREE.BoxGeometry(sx, sy, sz), WIN, tower, x, y, z);
-}
-
-// Свет внутри гостиной
 const roomLight = new THREE.PointLight(0xffe3b3, 6, 14, 1.5);
 roomLight.position.set(0, 2.6, 0.4);
 tower.add(roomLight);
 
-// Растение в углу
 part(new THREE.CylinderGeometry(0.25, 0.2, 0.45, 12), toon(0xb5651d), tower, -1.9, 0.22, -1.3);
 part(new THREE.SphereGeometry(0.42, 14, 10), toon(0x3f9a45), tower, -1.9, 0.9, -1.3);
 
-// ====== Вещи: модели или запасные фигуры ======
+// ====== Вещи: модели или запасные фигуры (как в исходнике) ======
 const tvScreens = [];
 
 function buildSofa() {
   const g = new THREE.Group();
   const m = toon(0x3aa6a0);
-  part(new THREE.BoxGeometry(2, 0.3, 0.9), m, g, 0, 0.35, 0);
-  part(new THREE.BoxGeometry(2, 0.7, 0.22), m, g, 0, 0.7, -0.34);
-  part(new THREE.BoxGeometry(0.25, 0.55, 0.9), m, g, -0.88, 0.55, 0);
-  part(new THREE.BoxGeometry(0.25, 0.55, 0.9), m, g, 0.88, 0.55, 0);
-  part(new THREE.BoxGeometry(1.5, 0.14, 0.6), toon(0x5fc4bd), g, 0, 0.56, 0.1);
-  for (const fx of [-0.85, 0.85]) for (const fz of [-0.3, 0.3]) {
-    part(new THREE.BoxGeometry(0.1, 0.1, 0.1), toon(0x3b2a1a), g, fx, 0.05, fz, false);
-  }
+  box(2, 0.3, 0.9, m, g, 0, 0.35, 0);
+  box(2, 0.7, 0.22, m, g, 0, 0.7, -0.34);
+  box(0.25, 0.55, 0.9, m, g, -0.88, 0.55, 0);
+  box(0.25, 0.55, 0.9, m, g, 0.88, 0.55, 0);
+  box(1.5, 0.14, 0.6, toon(0x5fc4bd), g, 0, 0.56, 0.1);
+  for (const fx of [-0.85, 0.85]) for (const fz of [-0.3, 0.3]) box(0.1, 0.1, 0.1, toon(0x3b2a1a), g, fx, 0.05, fz, false);
   return g;
 }
-
 function buildTV() {
   const g = new THREE.Group();
-  part(new THREE.BoxGeometry(1.2, 0.45, 0.45), toon(0x6b4a2e), g, 0, 0.225, 0);
-  part(new THREE.BoxGeometry(1.3, 0.85, 0.07), toon(0x222222), g, 0, 0.9, 0);
+  box(1.2, 0.45, 0.45, toon(0x6b4a2e), g, 0, 0.225, 0);
+  box(1.3, 0.85, 0.07, toon(0x222222), g, 0, 0.9, 0);
   const screen = part(new THREE.PlaneGeometry(1.14, 0.7), new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), g, 0, 0.9, 0.05, false);
   tvScreens.push(screen.material);
   return g;
@@ -278,42 +565,28 @@ const modelCache = {};
 function loadModel(file) {
   if (!modelCache[file]) {
     modelCache[file] = new Promise(resolve => {
-      gltfLoader.load(
-        `models/${file}`,
-        gltf => resolve(gltf.scene),
-        undefined,
-        () => resolve(null)
-      );
+      gltfLoader.load(`models/${file}`, gltf => resolve(gltf.scene), undefined, () => resolve(null));
     });
   }
   return modelCache[file];
 }
-
-// Подгоняет модель под нужную ширину и ставит её низом на пол
 function fitTo(obj, width) {
   obj.updateMatrixWorld(true);
   const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
   const s = width / Math.max(size.x, size.z, 0.001);
   obj.scale.multiplyScalar(s);
   obj.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(obj);
-  const c = box.getCenter(new THREE.Vector3());
+  const b = new THREE.Box3().setFromObject(obj);
+  const c = b.getCenter(new THREE.Vector3());
   obj.position.x -= c.x;
   obj.position.z -= c.z;
-  obj.position.y -= box.min.y;
+  obj.position.y -= b.min.y;
 }
 
 const KINDS = {
-  sofa: {
-    title: 'Диван', file: 'sofa.glb', width: 2.0, build: buildSofa,
-    slot: n => ({ x: -0.9, z: -0.5 + n * 1.1, ry: 0 })
-  },
-  tv: {
-    title: 'Телевизор', file: 'tv.glb', width: 1.3, build: buildTV,
-    slot: n => ({ x: 1.2 - n * 1.6, z: -1.45, ry: 0 })
-  }
+  sofa: { title: 'Диван', file: 'sofa.glb', width: 2.0, build: buildSofa, slot: n => ({ x: -0.9, z: -0.5 + n * 1.1, ry: 0 }) },
+  tv:   { title: 'Телевизор', file: 'tv.glb', width: 1.3, build: buildTV, slot: n => ({ x: 1.2 - n * 1.6, z: -1.45, ry: 0 }) }
 };
-
 const items = [];
 const counts = { sofa: 0, tv: 0 };
 
@@ -321,30 +594,19 @@ async function addItem(key) {
   const kind = KINDS[key];
   const n = counts[key]++;
   const slot = kind.slot(n);
-
   const wrap = new THREE.Group();
   wrap.position.set(slot.x, 0, slot.z);
   wrap.rotation.y = slot.ry;
   tower.add(wrap);
-
   const item = { key, name: `${kind.title} ${n + 1}`, wrap };
   items.push(item);
   renderList();
-
   const gltf = await loadModel(kind.file);
-  if (!items.includes(item)) return;   // успели удалить, пока грузилось
-
+  if (!items.includes(item)) return;
   let obj;
-  if (gltf) {
-    obj = gltf.clone(true);
-    wrap.add(obj);
-    fitTo(obj, kind.width);
-  } else {
-    obj = kind.build();
-    wrap.add(obj);
-  }
+  if (gltf) { obj = gltf.clone(true); wrap.add(obj); fitTo(obj, kind.width); }
+  else { obj = kind.build(); wrap.add(obj); }
 }
-
 function removeLast() {
   const it = items.pop();
   if (!it) return;
@@ -352,141 +614,343 @@ function removeLast() {
   counts[it.key]--;
   renderList();
 }
-
 function renderList() {
-  const ul = document.getElementById('list');
+  const ul = $('list');
   ul.innerHTML = '';
-  if (!items.length) {
-    ul.innerHTML = '<li>Пока пусто</li>';
-    return;
-  }
+  if (!items.length) { ul.innerHTML = '<li class="item">Пока пусто</li>'; return; }
   items.forEach(it => {
     const li = document.createElement('li');
+    li.className = 'item';
     li.textContent = it.name;
     ul.appendChild(li);
   });
 }
-
-document.getElementById('addSofa').onclick = () => addItem('sofa');
-document.getElementById('addTv').onclick = () => addItem('tv');
-document.getElementById('removeLast').onclick = removeLast;
+$('addSofa').onclick = () => addItem('sofa');
+$('addTv').onclick = () => addItem('tv');
+$('removeLast').onclick = removeLast;
 renderList();
 
-// ====== Аватар ======
-const skinMat = toon(0xf2c9a0);
-const hairMat = toon(0x3b2a1a);
-const clothMat = toon(0x3d8fd6);
-const pantsMat = toon(0x34456b);
-const shoeMat = toon(0x2b2b2b);
-const eyeWhite = toon(0xffffff);
-const pupilMat = toon(0x1a1a1a);
-const mouthMat = toon(0xc0392b);
-const cheekMat = toon(0xff9aa2);
+// ====== Аватар: фабрика (для меня и для контактов) ======
+const eyeWhite = toon(0xffffff), pupilMat = toon(0x1a1a1a), mouthMat = toon(0xc0392b), cheekMat = toon(0xff9aa2), shoeMat = toon(0x2b2b2b);
 
-const A = {};
-A.root = new THREE.Group();
-A.root.position.set(0, 0, 1.0);
-tower.add(A.root);
+function makeAvatar(hairStyle = 0) {
+  const A = {};
+  A.mats = { skin: toon(0xf2c9a0), hair: toon(0x3b2a1a), cloth: toon(0x3d8fd6), pants: toon(0x34456b) };
+  A.eyeScale = 1;
+  A.root = new THREE.Group();
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.6, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  A.root.add(shadow);
+  A.body = new THREE.Group();
+  A.root.add(A.body);
 
-// тень под ногами
-const shadow = new THREE.Mesh(
-  new THREE.CircleGeometry(0.6, 24),
-  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.position.y = 0.01;
-A.root.add(shadow);
+  const limb = (parent, x, y, geo, mat, offY) => {
+    const pv = new THREE.Group();
+    pv.position.set(x, y, 0);
+    parent.add(pv);
+    part(geo, mat, pv, 0, offY, 0);
+    return pv;
+  };
+  A.legL = limb(A.body, -0.17, 0.7, new THREE.CapsuleGeometry(0.13, 0.4, 4, 10), A.mats.pants, -0.33);
+  A.legR = limb(A.body, 0.17, 0.7, new THREE.CapsuleGeometry(0.13, 0.4, 4, 10), A.mats.pants, -0.33);
+  box(0.2, 0.1, 0.28, shoeMat, A.legL, 0, -0.62, 0.05);
+  box(0.2, 0.1, 0.28, shoeMat, A.legR, 0, -0.62, 0.05);
+  part(new THREE.CapsuleGeometry(0.3, 0.4, 6, 12), A.mats.cloth, A.body, 0, 1.12, 0);
+  A.armL = limb(A.body, 0.42, 1.45, new THREE.CapsuleGeometry(0.1, 0.3, 4, 8), A.mats.cloth, -0.25);
+  A.armR = limb(A.body, -0.42, 1.45, new THREE.CapsuleGeometry(0.1, 0.3, 4, 8), A.mats.cloth, -0.25);
+  part(new THREE.SphereGeometry(0.11, 12, 10), A.mats.skin, A.armL, 0, -0.52, 0);
+  part(new THREE.SphereGeometry(0.11, 12, 10), A.mats.skin, A.armR, 0, -0.52, 0);
 
-A.body = new THREE.Group();
-A.root.add(A.body);
+  A.head = new THREE.Group();
+  A.head.position.set(0, 1.85, 0);
+  A.body.add(A.head);
+  part(new THREE.SphereGeometry(0.5, 24, 18), A.mats.skin, A.head, 0, 0, 0);
+  part(new THREE.SphereGeometry(0.53, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), A.mats.hair, A.head, 0, 0.04, -0.03);
+  const fringe = part(new THREE.SphereGeometry(0.2, 14, 10), A.mats.hair, A.head, 0, 0.3, 0.36);
+  fringe.scale.set(1.6, 0.6, 0.7);
+  if (hairStyle === 1) part(new THREE.SphereGeometry(0.2, 12, 10), A.mats.hair, A.head, 0, 0.55, -0.15);           // пучок
+  if (hairStyle === 2) { const lh = part(new THREE.CapsuleGeometry(0.34, 0.5, 4, 10), A.mats.hair, A.head, 0, -0.25, -0.3); lh.scale.set(1.15, 1, 0.55); } // длинные
 
-function limb(parent, x, y, geo, mat, offY) {
-  const pv = new THREE.Group();
-  pv.position.set(x, y, 0);
-  parent.add(pv);
-  part(geo, mat, pv, 0, offY, 0);
-  return pv;
+  const makeEye = x => {
+    const eye = part(new THREE.SphereGeometry(0.15, 16, 12), eyeWhite, A.head, x, 0.02, 0.44);
+    part(new THREE.SphereGeometry(0.085, 12, 10), pupilMat, eye, 0, -0.01, 0.1, false);
+    part(new THREE.SphereGeometry(0.03, 8, 6), eyeWhite, eye, 0.04, 0.05, 0.16, false);
+    return eye;
+  };
+  A.eyeL = makeEye(-0.2);
+  A.eyeR = makeEye(0.2);
+  part(new THREE.SphereGeometry(0.09, 10, 8), cheekMat, A.head, -0.31, -0.08, 0.38, false).scale.set(1, 0.7, 0.5);
+  part(new THREE.SphereGeometry(0.09, 10, 8), cheekMat, A.head, 0.31, -0.08, 0.38, false).scale.set(1, 0.7, 0.5);
+  part(new THREE.SphereGeometry(0.08, 12, 8), mouthMat, A.head, 0, -0.2, 0.47, false).scale.set(1.5, 0.5, 0.6);
+  return A;
+}
+function blinkEyes(A, t, phase = 0) {
+  const blink = ((t + phase) % 3.6) < 0.14 ? 0.12 : 1;
+  const e = A.eyeScale;
+  A.eyeL.scale.set(e, e * blink, e);
+  A.eyeR.scale.set(e, e * blink, e);
 }
 
-// ноги
-A.legL = limb(A.body, -0.17, 0.7, new THREE.CapsuleGeometry(0.13, 0.4, 4, 10), pantsMat, -0.33);
-A.legR = limb(A.body, 0.17, 0.7, new THREE.CapsuleGeometry(0.13, 0.4, 4, 10), pantsMat, -0.33);
-part(new THREE.BoxGeometry(0.2, 0.1, 0.28), shoeMat, A.legL, 0, -0.62, 0.05);
-part(new THREE.BoxGeometry(0.2, 0.1, 0.28), shoeMat, A.legR, 0, -0.62, 0.05);
-
-// торс
-part(new THREE.CapsuleGeometry(0.3, 0.4, 6, 12), clothMat, A.body, 0, 1.12, 0);
-
-// руки
-A.armL = limb(A.body, 0.42, 1.45, new THREE.CapsuleGeometry(0.1, 0.3, 4, 8), clothMat, -0.25);
-A.armR = limb(A.body, -0.42, 1.45, new THREE.CapsuleGeometry(0.1, 0.3, 4, 8), clothMat, -0.25);
-part(new THREE.SphereGeometry(0.11, 12, 10), skinMat, A.armL, 0, -0.52, 0);
-part(new THREE.SphereGeometry(0.11, 12, 10), skinMat, A.armR, 0, -0.52, 0);
-
-// голова
-A.head = new THREE.Group();
-A.head.position.set(0, 1.85, 0);
-A.body.add(A.head);
-part(new THREE.SphereGeometry(0.5, 24, 18), skinMat, A.head, 0, 0, 0);
-part(new THREE.SphereGeometry(0.53, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, A.head, 0, 0.04, -0.03);
-const fringe = part(new THREE.SphereGeometry(0.2, 14, 10), hairMat, A.head, 0, 0.3, 0.36);
-fringe.scale.set(1.6, 0.6, 0.7);
-
-// глаза (большие, с бликом)
-function makeEye(x) {
-  const eye = part(new THREE.SphereGeometry(0.15, 16, 12), eyeWhite, A.head, x, 0.02, 0.44);
-  part(new THREE.SphereGeometry(0.085, 12, 10), pupilMat, eye, 0, -0.01, 0.1, false);
-  part(new THREE.SphereGeometry(0.03, 8, 6), eyeWhite, eye, 0.04, 0.05, 0.16, false);
-  return eye;
-}
-A.eyeL = makeEye(-0.2);
-A.eyeR = makeEye(0.2);
-
-// щёчки и рот
-part(new THREE.SphereGeometry(0.09, 10, 8), cheekMat, A.head, -0.31, -0.08, 0.38, false).scale.set(1, 0.7, 0.5);
-part(new THREE.SphereGeometry(0.09, 10, 8), cheekMat, A.head, 0.31, -0.08, 0.38, false).scale.set(1, 0.7, 0.5);
-part(new THREE.SphereGeometry(0.08, 12, 8), mouthMat, A.head, 0, -0.2, 0.47, false).scale.set(1.5, 0.5, 0.6);
-
-// ====== Ползунки аватара ======
+// --- Мой аватар (живёт в гостиной, ползунки как в исходнике) ---
+const ME = makeAvatar(0);
+ME.root.position.set(0, 0, 1.0);
+tower.add(ME.root);
 const S = {};
 function applyAvatar() {
-  A.root.scale.setScalar(S.h);
-  A.head.scale.setScalar(S.head);
-  skinMat.color.setHSL(S.skin / 360, 0.5, 0.74);
-  hairMat.color.setHSL(S.hair / 360, 0.5, 0.28);
-  clothMat.color.setHSL(S.cloth / 360, 0.6, 0.52);
+  ME.root.scale.setScalar(S.h);
+  ME.head.scale.setScalar(S.head);
+  ME.eyeScale = S.eye;
+  ME.mats.skin.color.setHSL(S.skin / 360, 0.5, 0.74);
+  ME.mats.hair.color.setHSL(S.hair / 360, 0.5, 0.28);
+  ME.mats.cloth.color.setHSL(S.cloth / 360, 0.6, 0.52);
 }
-
-['h', 'head', 'eye', 'skin', 'hair', 'cloth'].forEach(key => {
-  const el = document.getElementById('s_' + key);
-  const out = document.getElementById('v_' + key);
+const SAVED_AV_KEY = 'phoneHouse.avatar.v1';
+function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; } }
+const savedAv = loadJSON(SAVED_AV_KEY) || {};
+const sliderKeys = ['h', 'head', 'eye', 'skin', 'hair', 'cloth'];
+sliderKeys.forEach(key => {
+  const el = $('s_' + key), out = $('v_' + key);
+  if (typeof savedAv[key] === 'number') el.value = savedAv[key];
   const upd = () => {
     S[key] = parseFloat(el.value);
     const isScale = key === 'h' || key === 'head' || key === 'eye';
     out.textContent = isScale ? S[key].toFixed(2) : Math.round(S[key]) + '°';
     applyAvatar();
   };
-  el.addEventListener('input', upd);
+  el.addEventListener('input', () => { upd(); saveJSON(SAVED_AV_KEY, S); });
   upd();
 });
-
-// Анимация аватара: дыхание, покачивание, моргание
-function animateAvatar(t) {
-  A.body.position.y = Math.sin(t * 2) * 0.02;
-  A.armL.rotation.set(Math.sin(t * 1.6) * 0.1, 0, 0.12);
-  A.armR.rotation.set(-Math.sin(t * 1.6) * 0.1, 0, -0.12);
-  A.head.rotation.y = Math.sin(t * 0.6) * 0.2;
-  const blink = (t % 3.6) < 0.14 ? 0.12 : 1;
-  const e = S.eye;
-  A.eyeL.scale.set(e, e * blink, e);
-  A.eyeR.scale.set(e, e * blink, e);
+function animateMe(t) {
+  ME.body.position.y = Math.sin(t * 2) * 0.02;
+  ME.armL.rotation.set(Math.sin(t * 1.6) * 0.1, 0, 0.12);
+  ME.armR.rotation.set(-Math.sin(t * 1.6) * 0.1, 0, -0.12);
+  ME.head.rotation.y = Math.sin(t * 0.6) * 0.2;
+  blinkEyes(ME, t);
 }
 
-// ====== Камера: вращение, зум ======
-const target = new THREE.Vector3(0, 3, 0.2);
-let theta = 0, phi = 1.3, radius = 17;
+// ====== Контакты ======
+const CONTACTS_KEY = 'phoneHouse.contacts.v1';
+// Все данные ниже — ВЫМЫШЛЕННЫЕ. Номера в диапазоне +1 555 01xx зарезервированы для вымышленных.
+const DEMO = [
+  { id: 'demo-alisa', name: 'Алиса Лунина',   place: 'club', phone: '+15550100101', username: '', note: 'Познакомились на вечеринке', demo: true },
+  { id: 'demo-dima',  name: 'Дима Диджеев',   place: 'club', phone: '+15550100102', username: '', note: 'Диджей, ставит хорошую музыку', demo: true },
+  { id: 'demo-boris', name: 'Борис Бариста',  place: 'cafe', phone: '+15550100103', username: '', note: 'Варит лучший флэт-уайт', demo: true },
+  { id: 'demo-kira',  name: 'Кира Круассанова', place: 'cafe', phone: '+15550100104', username: '', note: 'Встречались за завтраком', demo: true },
+  { id: 'demo-nina',  name: 'Нина Офисова',   place: 'work', phone: '+15550100105', username: '', note: 'Коллега из соседнего отдела', demo: true },
+  { id: 'demo-oleg',  name: 'Олег Проектов',  place: 'work', phone: '+15550100106', username: '', note: 'Менеджер проекта', demo: true },
+  { id: 'demo-lena',  name: 'Лена Парковая',  place: 'park', phone: '+15550100107', username: '', note: 'Гуляем с собаками по утрам', demo: true },
+  { id: 'demo-timur', name: 'Тимур Соседов',  place: 'home', phone: '+15550100108', username: '', note: 'Сосед сверху', demo: true }
+];
+let contacts = loadJSON(CONTACTS_KEY);
+if (!Array.isArray(contacts)) { contacts = DEMO.map(c => ({ ...c })); saveJSON(CONTACTS_KEY, contacts); }
+contacts = contacts.filter(c => c && typeof c.name === 'string' && PLACES[c.place]);
+const persist = () => saveJSON(CONTACTS_KEY, contacts);
 
-function updateCamera() {
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function lookFor(c) {
+  const h = hashStr(c.id + c.name);
+  const skins = [0xf2c9a0, 0xe8b88a, 0xc98f63, 0x9a6a45, 0xffdcc0];
+  const hairs = [0x2b1d12, 0x5a3a1e, 0xb9772b, 0x161616, 0xd9b24c, 0x8c3b2e];
+  return {
+    skin: skins[h % skins.length], hair: hairs[(h >> 3) % hairs.length], clothHue: (h >> 6) % 360,
+    pantsHue: (h >> 12) % 360, style: (h >> 9) % 3, scale: 0.68 + ((h >> 14) % 9) * 0.012, color: `hsl(${(h >> 6) % 360},60%,48%)`
+  };
+}
+
+// --- движение внутри места ---
+function pointOk(place, x, z, margin = 0.5) {
+  for (const o of place.obstacles) if (Math.hypot(x - o.x, z - o.z) < o.r + margin) return false;
+  return true;
+}
+function segOk(place, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+  for (const o of place.obstacles) {
+    let t = ((o.x - ax) * dx + (o.z - az) * dz) / l2;
+    t = Math.max(0, Math.min(1, t));
+    if (Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r + 0.3) return false;
+  }
+  return true;
+}
+function randomPoint(place, from) {
+  const [x0, x1, z0, z1] = place.rect;
+  for (let i = 0; i < 40; i++) {
+    const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
+    if (pointOk(place, x, z) && (!from || (segOk(place, from.x, from.z, x, z) && Math.hypot(x - from.x, z - from.z) > 1.2))) return { x, z };
+  }
+  return null;
+}
+
+const actors = new Map();   // id -> actor
+const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+const hitGeo = new THREE.CylinderGeometry(0.75, 0.75, 2.3, 8);
+
+function spawnActor(c) {
+  const look = lookFor(c);
+  const A = makeAvatar(look.style);
+  A.mats.skin.color.setHex(look.skin);
+  A.mats.hair.color.setHex(look.hair);
+  A.mats.cloth.color.setHSL(look.clothHue / 360, 0.6, 0.52);
+  A.mats.pants.color.setHSL(look.pantsHue / 360, 0.35, 0.3);
+  A.root.scale.setScalar(look.scale);
+  const tag = makeLabel(c.name.split(' ')[0], { h: 0.8, font: 48, pad: 24, depth: true });
+  tag.position.set(0, 3.0, 0);
+  A.root.add(tag);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 28), new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide, depthTest: false, transparent: true }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.renderOrder = 15; ring.visible = false;
+  A.root.add(ring);
+  A.ring = ring;
+  const hit = new THREE.Mesh(hitGeo, hitMat);
+  hit.position.y = 1.15;
+  A.root.add(hit);
+  hit.userData.contactId = c.id;
+  A.root.traverse(o => { o.userData.contactId = c.id; });
+  scene.add(A.root);
+  const place = PLACES[c.place];
+  const p = randomPoint(place) || { x: place.cx, z: place.cz + 2 };
+  A.root.position.set(p.x, 0, p.z);
+  const actor = {
+    c, A, look, tag, place, x: p.x, z: p.z, heading: Math.random() * 6.28, target: null,
+    state: 'idle', wait: 0.3 + Math.random() * 2, phase: Math.random() * 6, speed: 0.9 + Math.random() * 0.5, seed: Math.random() * 10, held: false
+  };
+  A.root.rotation.y = actor.heading;
+  actors.set(c.id, actor);
+  return actor;
+}
+function despawnActor(id) {
+  const a = actors.get(id);
+  if (!a) return;
+  scene.remove(a.A.root);
+  actors.delete(id);
+}
+contacts.forEach(spawnActor);
+
+function angleLerp(a, b, k) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return a + d * k;
+}
+function updateActor(a, dt, t) {
+  const A = a.A;
+  A.ring.visible = a.held;
+  let moving = false;
+  if (a.held) {
+    const want = Math.atan2(camera.position.x - a.x, camera.position.z - a.z);
+    a.heading = angleLerp(a.heading, want, Math.min(1, dt * 6));
+  } else if (a.state === 'walk') {
+    const dx = a.target.x - a.x, dz = a.target.z - a.z, d = Math.hypot(dx, dz);
+    if (d < 0.12) { a.state = 'idle'; a.wait = 1.2 + Math.random() * 3.5; a.target = null; }
+    else {
+      const step = Math.min(d, a.speed * dt);
+      a.x += dx / d * step; a.z += dz / d * step;
+      a.heading = angleLerp(a.heading, Math.atan2(dx, dz), Math.min(1, dt * 8));
+      moving = true;
+    }
+  } else {
+    a.wait -= dt;
+    if (a.wait <= 0) {
+      const p = randomPoint(a.place, a);
+      if (p) { a.target = p; a.state = 'walk'; } else a.wait = 1;
+    }
+  }
+  if (moving) a.phase += dt * a.speed * 7;
+  const sw = moving ? Math.sin(a.phase) : 0;
+  const k = Math.min(1, dt * 10);
+  A.legL.rotation.x += (sw * 0.7 - A.legL.rotation.x) * k;
+  A.legR.rotation.x += (-sw * 0.7 - A.legR.rotation.x) * k;
+  const dance = !moving && !a.held && a.c.place === 'club';
+  if (a.held) {
+    A.armL.rotation.set(0, 0, 2.6 + Math.sin(t * 8) * 0.25);       // машет рукой
+    A.armR.rotation.set(0, 0, -0.12);
+    A.body.position.y = Math.sin(t * 2) * 0.02;
+    A.head.rotation.y = 0;
+  } else if (dance) {
+    const b = Math.abs(Math.sin(t * 5 + a.seed));
+    A.body.position.y = b * 0.14;
+    A.armL.rotation.set(0, 0, 2.2 + Math.sin(t * 5 + a.seed) * 0.4);
+    A.armR.rotation.set(0, 0, -2.2 - Math.sin(t * 5 + a.seed + 1) * 0.4);
+    A.head.rotation.y = Math.sin(t * 2.5 + a.seed) * 0.3;
+    A.root.rotation.z = 0;
+  } else {
+    A.body.position.y = moving ? Math.abs(Math.sin(a.phase)) * 0.06 : Math.sin(t * 2 + a.seed) * 0.02;
+    A.armL.rotation.x += ((moving ? -sw * 0.6 : Math.sin(t * 1.6 + a.seed) * 0.08) - A.armL.rotation.x) * k;
+    A.armR.rotation.x += ((moving ? sw * 0.6 : -Math.sin(t * 1.6 + a.seed) * 0.08) - A.armR.rotation.x) * k;
+    A.armL.rotation.z += (0.12 - A.armL.rotation.z) * k;
+    A.armR.rotation.z += (-0.12 - A.armR.rotation.z) * k;
+    A.head.rotation.y = moving ? 0 : Math.sin(t * 0.6 + a.seed) * 0.25;
+  }
+  if (a.held || dance) { A.legL.rotation.x *= 0.8; A.legR.rotation.x *= 0.8; }
+  A.root.position.set(a.x, 0, a.z);
+  A.root.rotation.y = a.heading;
+  blinkEyes(A, t, a.seed);
+}
+
+// ====== Телефонные ссылки (только стандартные схемы, только если есть данные) ======
+function normPhone(s) {
+  s = String(s || '').trim();
+  if (!s) return { ok: true, value: '' };
+  if (!/^[+\d\s().-]+$/.test(s)) return { ok: false };
+  const plus = s.startsWith('+');
+  const d = s.replace(/\D/g, '');
+  if (d.length < 6 || d.length > 15) return { ok: false };
+  return { ok: true, value: (plus ? '+' : '') + d };
+}
+function normUser(s) {
+  s = String(s || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '');
+  if (!s) return { ok: true, value: '' };
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(s)) return { ok: false };
+  return { ok: true, value: s };
+}
+function linksFor(c) {
+  const phone = c.phone || '', user = c.username || '';
+  const intl = phone.startsWith('+');
+  const digits = phone.replace(/\D/g, '');
+  return {
+    call:     phone ? { href: 'tel:' + phone } : null,
+    whatsapp: phone && intl ? { href: 'https://wa.me/' + digits } : null,
+    telegram: user ? { href: 'https://t.me/' + encodeURIComponent(user) } : (phone && intl ? { href: 'https://t.me/+' + digits } : null),
+    signal:   phone && intl ? { href: 'https://signal.me/#p/+' + digits } : null
+  };
+}
+
+// ====== Камера: вращение, зум, перелёт к месту ======
+const target = new THREE.Vector3(0, 1, -7);
+const goal = new THREE.Vector3(0, 1, -7);
+let theta = 0, phi = camera.aspect < 0.8 ? 0.8 : 1.05, radius = 40, radiusGoal = null;
+let shiftY = 0;
+let followId = null;
+let view = 'all';
+
+function overviewRadius() {
+  const halfW = 33, halfH = 17;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  return Math.min(125, Math.max(36, Math.max(halfW / (tanV * camera.aspect), halfH / tanV)));
+}
+function focusView(key) {
+  view = key;
+  followId = null;
+  if (key === 'all') { goal.set(0, 1, -7); radiusGoal = overviewRadius(); phi = camera.aspect < 0.8 ? Math.min(phi, 0.8) : Math.max(phi, 1.0); }
+  else {
+    const p = PLACES[key];
+    goal.set(p.view[0], p.view[1], p.view[2]);
+    radiusGoal = p.dist * (camera.aspect < 0.8 ? 1.5 : 1);
+  }
+  highlightChips();
+}
+function updateCamera(dt) {
+  if (followId && actors.has(followId)) {
+    const a = actors.get(followId);
+    goal.set(a.x, 1.2, a.z);
+  }
+  const k = 1 - Math.exp(-dt * 4);
+  target.lerp(goal, k);
+  if (radiusGoal != null) {
+    radius += (radiusGoal - radius) * k;
+    if (Math.abs(radiusGoal - radius) < 0.05) radiusGoal = null;
+  }
   const sp = Math.sin(phi);
   camera.position.set(
     target.x + radius * sp * Math.sin(theta),
@@ -494,76 +958,321 @@ function updateCamera() {
     target.z + radius * sp * Math.cos(theta)
   );
   camera.lookAt(target);
+  // на телефоне карточка закрывает низ экрана — сдвигаем картинку вверх, чтобы человек был виден
+  const wantShift = (isNarrow() && cardId) ? innerHeight * 0.2 : 0;
+  shiftY += (wantShift - shiftY) * k;
+  if (Math.abs(shiftY) > 0.5) camera.setViewOffset(innerWidth, innerHeight, 0, shiftY, innerWidth, innerHeight);
+  else camera.clearViewOffset();
 }
 
+// ====== Ввод: вращение / зум / тап по человечку ======
 const canvas = renderer.domElement;
 const pointers = new Map();
-let pinchDist = 0;
-const dist2 = () => {
-  const [a, b] = [...pointers.values()];
-  return Math.hypot(a.x - b.x, a.y - b.y);
-};
+let pinchDist = 0, downInfo = null, wasMulti = false;
+const dist2 = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 2) pinchDist = dist2();
+  if (pointers.size === 1) { downInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; wasMulti = false; }
+  if (pointers.size === 2) { pinchDist = dist2(); wasMulti = true; }
 });
 canvas.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
   const prev = pointers.get(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) {
+    if (downInfo) downInfo.moved = Math.max(downInfo.moved, Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y));
     theta -= (e.clientX - prev.x) * 0.008;
-    phi = Math.min(1.5, Math.max(0.6, phi - (e.clientY - prev.y) * 0.006));
+    phi = Math.min(1.5, Math.max(0.35, phi - (e.clientY - prev.y) * 0.006));
   } else if (pointers.size === 2) {
     const d = dist2();
-    if (d > 0) radius = Math.min(40, Math.max(7, radius * (pinchDist / d)));
+    if (d > 0) { radius = Math.min(130, Math.max(5, radius * (pinchDist / d))); radiusGoal = null; }
     pinchDist = d;
   }
 });
+const raycaster = new THREE.Raycaster();
+function pickContact(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const roots = [...actors.values()].map(a => a.A.root);
+  const hits = raycaster.intersectObjects(roots, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o && !o.userData.contactId) o = o.parent;
+    if (o) return o.userData.contactId;
+  }
+  return null;
+}
 function endPointer(e) {
+  if (e.type === 'pointerup' && pointers.size === 1 && downInfo && !wasMulti && downInfo.moved < 8) {
+    const id = pickContact(e.clientX, e.clientY);
+    if (id) openCard(id);
+    else if (isNarrow() && !panel.classList.contains('hidden')) setPanel(false);
+  }
   pointers.delete(e.pointerId);
+  if (pointers.size === 0) downInfo = null;
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  radius = Math.min(40, Math.max(7, radius * (1 + e.deltaY * 0.001)));
+  radius = Math.min(130, Math.max(5, radius * (1 + e.deltaY * 0.001)));
+  radiusGoal = null;
 }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-// ====== Панель: свернуть / развернуть ======
-const panel = document.getElementById('panel');
-const toggle = document.getElementById('toggle');
-document.getElementById('hide').onclick = () => {
-  panel.style.display = 'none';
-  toggle.style.display = 'block';
+// ====== Интерфейс ======
+const body = document.body;
+const isNarrow = () => innerWidth <= 760;
+const panel = $('panel');
+
+function updateSheetClass() {
+  body.classList.toggle('sheetOpen', isNarrow() && (!panel.classList.contains('hidden') || !$('card').classList.contains('hidden')));
+}
+function setPanel(open) {
+  panel.classList.toggle('hidden', !open);
+  $('menuBtn').textContent = open ? '✕ Закрыть' : '☰ Меню';
+  if (open && isNarrow()) closeCard();
+  updateSheetClass();
+}
+$('menuBtn').onclick = () => setPanel(panel.classList.contains('hidden'));
+setPanel(!isNarrow());
+
+$('panelClose').onclick = () => setPanel(false);
+document.querySelectorAll('#panel .tab[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#panel .tab[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  ['contacts', 'avatar', 'home'].forEach(n => $('tab_' + n).classList.toggle('hidden', n !== b.dataset.tab));
+});
+
+// чипы мест
+const chipEls = {};
+function buildChips() {
+  const top = $('top');
+  const mk = (key, label) => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = label;
+    b.onclick = () => { closeCard(); focusView(key); if (isNarrow()) setPanel(false); };
+    top.appendChild(b);
+    chipEls[key] = b;
+  };
+  mk('all', 'Весь мир');
+  PLACE_KEYS.forEach(k => mk(k, PLACES[k].title));
+}
+function highlightChips() { for (const k in chipEls) chipEls[k].classList.toggle('on', k === view); }
+buildChips();
+highlightChips();
+
+// список контактов
+function initial(name) { return (name.trim()[0] || '?').toUpperCase(); }
+function renderContacts() {
+  const ul = $('contactList');
+  ul.innerHTML = '';
+  if (!contacts.length) { const li = document.createElement('li'); li.className = 'item'; li.textContent = 'Контактов нет. Нажми «＋ Контакт».'; ul.appendChild(li); return; }
+  PLACE_KEYS.forEach(k => {
+    const list = contacts.filter(c => c.place === k);
+    if (!list.length) return;
+    const h = document.createElement('li'); h.className = 'group'; h.textContent = PLACES[k].title + ' · ' + list.length;
+    ul.appendChild(h);
+    list.forEach(c => {
+      const li = document.createElement('li'); li.className = 'contact';
+      const dot = document.createElement('div'); dot.className = 'dot'; dot.style.background = lookFor(c).color; dot.textContent = initial(c.name);
+      const info = document.createElement('div');
+      info.appendChild(document.createTextNode(c.name));
+      const sm = document.createElement('small'); sm.textContent = c.phone || (c.username ? '@' + c.username : '—');
+      info.appendChild(sm);
+      li.append(dot, info);
+      li.onclick = () => { openCard(c.id, true); };
+      ul.appendChild(li);
+    });
+  });
+}
+
+// карточка
+let cardId = null;
+function openCard(id, fly = false) {
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  if (cardId && actors.has(cardId)) actors.get(cardId).held = false;
+  cardId = id;
+  const a = actors.get(id);
+  if (a) { a.held = true; a.state = 'idle'; a.target = null; }
+  followId = id; view = null; highlightChips();
+  radiusGoal = Math.min(radius, isNarrow() ? 20 : 14);
+  if (isNarrow()) setPanel(false);
+  renderCard(c);
+  $('card').classList.remove('hidden');
+  updateSheetClass();
+}
+function closeCard() {
+  if (cardId && actors.has(cardId)) { const a = actors.get(cardId); a.held = false; a.wait = 0.5; }
+  cardId = null; followId = null;
+  $('card').classList.add('hidden');
+  updateSheetClass();
+}
+function renderCard(c) {
+  const card = $('card');
+  card.innerHTML = '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const head = el('div', 'head');
+  const dot = el('div', 'dot', initial(c.name)); dot.style.background = lookFor(c).color;
+  const tw = el('div');
+  const h = el('h3', null, c.name);
+  if (c.demo) h.appendChild(el('span', 'badge', 'демо'));
+  tw.appendChild(h);
+  tw.appendChild(el('div', 'sub', 'Познакомились: ' + PLACES[c.place].title));
+  const close = el('button', 'close', '✕'); close.setAttribute('aria-label', 'Закрыть'); close.onclick = closeCard;
+  head.append(dot, tw, close);
+  card.appendChild(head);
+  if (c.note) card.appendChild(el('div', 'note', c.note));
+
+  const row = el('div', 'row');
+  row.appendChild(el('span', null, 'Место:'));
+  const sel = el('select');
+  PLACE_KEYS.forEach(k => { const o = el('option', null, PLACES[k].title); o.value = k; if (k === c.place) o.selected = true; sel.appendChild(o); });
+  sel.onchange = () => moveContact(c.id, sel.value);
+  row.appendChild(sel);
+  card.appendChild(row);
+
+  const L = linksFor(c);
+  const acts = el('div', 'acts');
+  const mkBtn = (label, link, bg, extra) => {
+    if (link) {
+      const a = el('a', 'btn', label); a.href = link.href; a.style.background = bg;
+      if (!link.href.startsWith('tel:')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      return a;
+    }
+    const s = el('span', 'btn off', label); s.setAttribute('aria-disabled', 'true'); s.title = extra || '';
+    return s;
+  };
+  acts.appendChild(mkBtn('📞 Позвонить', L.call, '#2fa66a', 'Нет номера'));
+  acts.appendChild(mkBtn('WhatsApp', L.whatsapp, '#25b45a', 'Нужен номер с «+»'));
+  acts.appendChild(mkBtn('Telegram', L.telegram, '#2a9fd8', 'Нужен username или номер с «+»'));
+  acts.appendChild(mkBtn('Signal', L.signal, '#3a76f0', 'Нужен номер с «+»'));
+  card.appendChild(acts);
+  const small = el('div', 'small', (c.phone ? c.phone : 'Телефон не указан') + (c.username ? ' · @' + c.username : ''));
+  card.appendChild(small);
+  if (c.demo) card.appendChild(el('div', 'small', 'Демо-контакт: номер вымышленный, звонить по нему некуда.'));
+  const foot = el('div', 'foot');
+  const del = el('button', null, 'Удалить контакт');
+  del.onclick = () => { if (confirm('Удалить контакт «' + c.name + '»?')) deleteContact(c.id); };
+  foot.appendChild(del);
+  card.appendChild(foot);
+}
+function moveContact(id, placeKey) {
+  const c = contacts.find(x => x.id === id);
+  if (!c || !PLACES[placeKey]) return;
+  c.place = placeKey;
+  persist();
+  const old = actors.get(id);
+  const wasHeld = old && old.held;
+  despawnActor(id);
+  const a = spawnActor(c);
+  if (wasHeld) { a.held = true; }
+  renderContacts();
+  renderCard(c);
+}
+function deleteContact(id) {
+  contacts = contacts.filter(c => c.id !== id);
+  persist();
+  despawnActor(id);
+  closeCard();
+  renderContacts();
+}
+renderContacts();
+
+// добавление контакта
+const addDlg = $('addDlg');
+const fPlace = $('f_place');
+PLACE_KEYS.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PLACES[k].title; fPlace.appendChild(o); });
+function openAdd() {
+  $('addForm').reset();
+  $('f_err').textContent = '';
+  if (view && PLACES[view]) fPlace.value = view;
+  addDlg.classList.remove('hidden');
+  setTimeout(() => $('f_name').focus(), 50);
+}
+function closeAdd() { addDlg.classList.add('hidden'); }
+$('addBtn').onclick = openAdd;
+$('f_cancel').onclick = closeAdd;
+addDlg.addEventListener('pointerdown', e => { if (e.target === addDlg) closeAdd(); });
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('f_name').value.trim().replace(/\s+/g, ' ');
+  const ph = normPhone($('f_phone').value);
+  const us = normUser($('f_user').value);
+  const err = $('f_err');
+  if (!name) { err.textContent = 'Введите имя.'; return; }
+  if (!ph.ok) { err.textContent = 'Телефон: только цифры, пробелы, «+», скобки и дефис (6–15 цифр).'; return; }
+  if (!us.ok) { err.textContent = 'Username в Telegram: 5–32 символа, латиница, цифры и «_», начинается с буквы.'; return; }
+  if (!ph.value && !us.value) { err.textContent = 'Укажите телефон или Telegram username.'; return; }
+  const c = {
+    id: 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name, place: fPlace.value, phone: ph.value, username: us.value, note: $('f_note').value.trim().slice(0, 80)
+  };
+  contacts.push(c);
+  persist();
+  spawnActor(c);
+  renderContacts();
+  closeAdd();
+  view = c.place;
+  openCard(c.id, true);
+});
+
+$('resetDemo').onclick = () => {
+  if (!confirm('Заменить все контакты демо-набором? Ваши добавленные контакты будут удалены.')) return;
+  closeCard();
+  [...actors.keys()].forEach(despawnActor);
+  contacts = DEMO.map(c => ({ ...c }));
+  persist();
+  contacts.forEach(spawnActor);
+  renderContacts();
 };
-toggle.onclick = () => {
-  panel.style.display = 'block';
-  toggle.style.display = 'none';
-};
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeAdd(); closeCard(); } });
 
 // ====== Ресайз ======
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (view === 'all') radiusGoal = overviewRadius();
+  updateSheetClass();
 });
 
 // ====== Цикл ======
 const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
-  animateAvatar(t);
+  animateMe(t);
+  actors.forEach(a => updateActor(a, dt, t));
   tvScreens.forEach(m => m.color.setHSL(0.56 + Math.sin(t * 0.6) * 0.04, 0.75, 0.55 + Math.sin(t * 2) * 0.05));
-  updateCamera();
+  clubTiles.forEach((m, i) => m.color.setHSL((t * 0.25 + i * 0.25) % 1, 1, 0.5));
+  clubTiles.ball.rotation.y = t * 0.8;
+  clubTiles.lights[0].position.x = Math.sin(t * 1.3) * 3;
+  clubTiles.lights[1].position.x = -Math.sin(t * 1.3) * 3;
+  updateCamera(dt);
   renderer.render(scene, camera);
 }
-updateCamera();
+camera.aspect = innerWidth / innerHeight;
+camera.updateProjectionMatrix();
+radius = overviewRadius();
+updateCamera(1);
 frame();
+
+// Небольшой помощник для автотестов (ничего не делает сам по себе)
+window.__phoneHouse = {
+  screenPos(id) {
+    const a = actors.get(id); if (!a) return null;
+    const v = new THREE.Vector3(a.x, 1.2 * a.look.scale, a.z).project(camera);
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
+  },
+  actors: () => [...actors.keys()],
+  focusView, openCard
+};
 </script>
 </body>
 </html>
