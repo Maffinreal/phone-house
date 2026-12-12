@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Мой мир 3D — телефонная книга</title>
+<link rel="icon" href="data:,">
 <style>
   :root{--blue:#3d8fd6;--ink:#222;--card:rgba(255,255,255,.96)}
   *{box-sizing:border-box}
@@ -19,10 +20,29 @@
   .chip{flex:0 0 auto;border:0;border-radius:18px;padding:9px 14px;background:rgba(255,255,255,.93);color:#234;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
   .chip.on{background:var(--blue);color:#fff}
 
-  /* кнопки справа внизу */
-  #fab{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px}
-  .fabBtn{border:0;border-radius:24px;padding:13px 18px;font-size:15px;font-weight:700;color:#fff;background:var(--blue);box-shadow:0 3px 12px rgba(0,0,0,.28);cursor:pointer}
+  /* нижняя панель: кнопки + поиск */
+  #dock{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:min(400px,calc(100vw - 20px));z-index:6;display:flex;flex-direction:column;gap:8px}
+  .dockBtns{display:flex;gap:8px}
+  .fabBtn{flex:1;border:0;border-radius:24px;padding:12px 4px;font-size:13px;font-weight:700;color:#fff;background:var(--blue);box-shadow:0 3px 12px rgba(0,0,0,.28);cursor:pointer;white-space:nowrap}
   .fabBtn.green{background:#2fa66a}
+  .fabBtn.orange{background:#e0883a}
+  .searchRow{position:relative}
+  #q{width:100%;padding:13px 42px 13px 18px;border:0;border-radius:24px;font-size:16px;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.28);color:var(--ink);outline:none}
+  #q:focus{box-shadow:0 0 0 3px rgba(61,143,214,.6),0 3px 12px rgba(0,0,0,.28)}
+  #q::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+  #qClear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:#e8eef4;font-size:15px;cursor:pointer}
+  #results,#found{position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px}
+  #results{max-height:min(40vh,300px);overflow-y:auto;background:var(--card);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.28);padding:4px;touch-action:pan-y}
+  #results .res{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;cursor:pointer}
+  #results .res:hover,#results .res.sel{background:#eef4fa}
+  #results .res .nm{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #results .res .nm small{display:block;font-weight:400;color:#789;font-size:12px}
+  #results .pl{flex:0 0 auto;color:#fff;font-size:12px;font-weight:700;padding:4px 9px;border-radius:12px}
+  #results .none{padding:12px;color:#678;font-size:14px;text-align:center}
+  #found{display:flex;align-items:center;gap:8px;background:#fff8d6;border:2px solid #ffd23f;border-radius:16px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px}
+  #found .ftxt{flex:1;min-width:0}
+  #found .mini{flex:0 0 auto;border:0;border-radius:12px;padding:8px 10px;background:var(--blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+  #found .mini.ghost{background:#e5e5e5;color:#333;padding:8px 11px}
 
   /* панель меню */
   #panel{position:fixed;left:10px;top:58px;bottom:10px;width:310px;max-width:92vw;overflow-y:auto;background:var(--card);border-radius:16px;padding:10px 12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.22);font-size:14px;z-index:7;touch-action:pan-y}
@@ -31,7 +51,7 @@
   #panel label span{float:right;color:#666}
   #panel input[type=range]{width:100%;margin:0}
   #panel .tabs{display:flex;gap:4px;margin-bottom:6px;position:sticky;top:-10px;background:var(--card);padding:10px 0 4px;z-index:1}
-  #panel .tab{flex:1;border:0;border-radius:10px;padding:9px 4px;background:#e8eef4;color:#345;font-size:13px;font-weight:600;cursor:pointer}
+  #panel .tab{flex:1;min-width:0;border:0;border-radius:10px;padding:9px 2px;background:#e8eef4;color:#345;font-size:12px;font-weight:600;cursor:pointer}
   #panel .closeTab{flex:0 0 44px;background:#f3d9d3;color:#a33}
   #panel .tab.on{background:var(--blue);color:#fff}
   .btn{display:block;width:100%;margin:5px 0;padding:11px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:14px;cursor:pointer;text-align:center;text-decoration:none}
@@ -63,25 +83,105 @@
   #card .foot{margin-top:10px;display:flex;justify-content:flex-end}
   #card .foot button{border:0;background:none;color:#c2432b;font-size:13px;cursor:pointer;padding:6px}
 
-  /* окно «добавить контакт» */
-  #addDlg{position:fixed;inset:0;z-index:12;background:rgba(10,30,50,.45);display:flex;align-items:center;justify-content:center;padding:10px}
-  #addDlg form{width:380px;max-width:100%;max-height:100%;overflow-y:auto;background:#fff;border-radius:18px;padding:16px;box-shadow:0 10px 36px rgba(0,0,0,.4)}
-  #addDlg h3{margin:0 0 6px;font-size:18px}
-  #addDlg label{display:block;font-size:13px;color:#456;margin-top:10px}
-  #addDlg input,#addDlg select{width:100%;margin-top:3px;padding:11px;font-size:16px;border:1px solid #cdd7e0;border-radius:10px;background:#fff}
-  #addDlg .help{font-size:12px;color:#789;margin-top:3px}
-  #addDlg .error{color:#c2432b;font-size:13px;margin-top:8px;min-height:16px}
-  #addDlg .btns{display:flex;gap:8px;margin-top:8px}
-  #addDlg .btns .btn{margin:0}
+  /* диалоги: новый человек, правка */
+  .dlg{position:fixed;inset:0;z-index:12;background:rgba(10,30,50,.45);display:flex;align-items:center;justify-content:center;padding:10px}
+  .dlgBox{width:400px;max-width:100%;max-height:100%;overflow-y:auto;background:#fff;border-radius:18px;padding:16px;box-shadow:0 10px 36px rgba(0,0,0,.4);touch-action:pan-y}
+  .dlg h3{margin:0 0 8px;font-size:18px}
+  .dlg label{display:block;font-size:13px;color:#456;margin-top:10px}
+  .dlg input,.dlg select,.dlg textarea{width:100%;margin-top:3px;padding:11px;font-size:16px;border:1px solid #cdd7e0;border-radius:10px;background:#fff;font-family:inherit}
+  .dlg textarea{resize:vertical;min-height:70px}
+  .dlg input[type=color]{padding:2px;height:44px}
+  .dlg .help{font-size:12px;color:#789;margin-top:3px}
+  .dlg .error{color:#c2432b;font-size:13px;margin-top:8px;min-height:16px}
+  .dlg .btns{display:flex;gap:8px;margin-top:8px}
+  .dlg .btns .btn{margin:0}
+  .seg{display:flex;gap:4px;background:#e8eef4;padding:3px;border-radius:12px;margin-bottom:4px}
+  .seg button{flex:1;border:0;border-radius:10px;padding:9px 4px;background:none;font-size:14px;font-weight:600;color:#456;cursor:pointer}
+  .seg button.on{background:#fff;color:#1c4a78;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .info{background:#eef6ff;border-radius:10px;padding:8px 10px;font-size:12px;color:#456;margin:8px 0}
+  .examples{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .examples button{border:0;background:#eef2f6;border-radius:12px;padding:6px 10px;font-size:12px;color:#345;cursor:pointer;text-align:left}
+  .preview{margin-top:8px;padding:10px;border-radius:12px;background:#f5f9f3;border:1px dashed #9cc59a;font-size:13px;color:#234;line-height:1.7}
+  .preview .muted{color:#89a}
+  .sw{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;border:1px solid rgba(0,0,0,.3);margin:0 3px 0 2px}
+  .colors3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  #card .foot{justify-content:space-between}
+  #card .foot .editBtn{color:#1c6ab0}
+  #panel textarea{width:100%;padding:10px;font-size:15px;border:1px solid #cdd7e0;border-radius:10px;font-family:inherit;resize:vertical;-webkit-user-select:text;user-select:text}
+  #panel li.plc{display:flex;align-items:center;gap:8px;padding:7px 8px;background:#f2f6fa;border-radius:10px;margin:4px 0}
+  #panel li.plc .t{flex:1;min-width:0;overflow-wrap:anywhere}
+  #panel li.plc small{display:block;color:#789;font-size:12px}
+  #panel li.plc button{border:0;background:#e5e5e5;border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer}
 
-  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:max(66px,calc(env(safe-area-inset-bottom) + 56px));background:rgba(0,0,0,.5);color:#fff;padding:7px 12px;border-radius:14px;font-size:12px;pointer-events:none;z-index:4;text-align:center;max-width:90vw}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);top:62px;background:rgba(0,0,0,.5);color:#fff;padding:7px 12px;border-radius:14px;font-size:12px;pointer-events:none;z-index:4;text-align:center;max-width:90vw;animation:hintFade 1s ease 10s forwards}
+  @keyframes hintFade{to{opacity:0;visibility:hidden}}
   #err{position:fixed;left:8px;right:8px;top:60px;background:#b00020;color:#fff;padding:10px;border-radius:10px;font-size:13px;display:none;z-index:30;white-space:pre-wrap;word-break:break-word}
+
+  /* ===== новые элементы: стили мира, быстрые слова, файлы ===== */
+  .fabBtn.purple{background:#7b5cd6}
+  .btn.green{background:#2fa66a}
+  .btn.sec{background:#e3eefa;color:#1c4a78}
+  .okmsg{background:#e9f8ee;border:1px solid #9fd8b0;color:#1d5a34;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0;line-height:1.45}
+  .okmsg:empty{display:none}
+  .badmsg{background:#fdeceb;border:1px solid #f0b3ad;color:#8a2a1f}
+  #themeDlg{background:rgba(10,20,40,.18);align-items:flex-end}
+  #themeDlg .dlgBox{width:460px}
+  .themeGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+  .themeCard{border:3px solid transparent;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;background:#fff;text-align:left;box-shadow:0 2px 8px rgba(0,0,0,.22);font-family:inherit}
+  .themeCard.on{border-color:var(--blue)}
+  .themeCard .pv{height:62px;display:grid;place-items:center;font-size:30px}
+  .themeCard .tx{padding:7px 9px 9px;font-size:12px;color:#456;line-height:1.35}
+  .themeCard .tx b{display:block;font-size:15px;color:#223;margin-bottom:2px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0 4px}
+  .dlg .chk input{width:20px;height:20px;margin:0;padding:0}
+  .statRow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .stat{background:#eef4fa;border-radius:10px;padding:6px 10px;font-size:13px}
+  .stat b{font-size:16px}
+  .impList{list-style:none;margin:8px 0;padding:0;font-size:13px;max-height:160px;overflow-y:auto}
+  .impList li{padding:4px 8px;background:#f2f6fa;border-radius:8px;margin:3px 0;display:flex;justify-content:space-between;gap:8px}
+  .impList li small{color:#789;white-space:nowrap}
+  /* тёмные стили (готика, неон): акцент и поверхности */
+  body[data-theme=gothic]{--d1:#241a33;--d2:#33264a;--d3:#3f2f5c;--d4:#171024;--d5:#4a3b63}
+  body[data-theme=neon]{--d1:#0d1438;--d2:#16205a;--d3:#1f2b78;--d4:#080d28;--d5:#2c3b9a}
+  body.dark{--card:var(--d1);--ink:#eee8f8;color:#eee8f8}
+  body.dark #panel,body.dark #card{color:#eee8f8}
+  body.dark .dlgBox{background:var(--d1);color:#eee8f8}
+  body.dark .dlg label{color:#cfc6e0}
+  body.dark .dlg input,body.dark .dlg select,body.dark .dlg textarea,body.dark #panel textarea,body.dark #card select{background:var(--d4);color:#f3ecfa;border-color:var(--d5)}
+  body.dark .chip{background:var(--d1);color:#eee8f8}
+  body.dark .chip.on{background:var(--blue);color:#fff}
+  body.dark #q{background:var(--d1);color:#f3ecfa}
+  body.dark #qClear,body.dark #card .close{background:var(--d3);color:#fff}
+  body.dark #results .res:hover,body.dark #results .res.sel{background:var(--d3)}
+  body.dark #results .res .nm small,body.dark #results .none,body.dark #panel .hintTxt,body.dark #panel li.contact small,body.dark #panel li.plc small,body.dark #panel li.group,body.dark #card .sub,body.dark #card .small,body.dark .dlg .help,body.dark #panel label span{color:#a99fc4}
+  body.dark #card .note{color:#d8d0ea}
+  body.dark #panel li.item,body.dark #panel li.contact,body.dark #panel li.plc,body.dark .stat,body.dark .impList li{background:var(--d2)}
+  body.dark #panel li.plc button{background:var(--d3);color:#eee}
+  body.dark #panel .tab,body.dark .seg{background:var(--d2);color:#d9cfeb}
+  body.dark #panel .tab.on{background:var(--blue);color:#fff}
+  body.dark #panel .closeTab{background:#5a2a3a;color:#ffc9d0}
+  body.dark .seg button{color:#cfc6e0}
+  body.dark .seg button.on{background:var(--d3);color:#fff}
+  body.dark .info{background:var(--d2);color:#cfc6e0}
+  body.dark .preview{background:var(--d2);border-color:var(--d5);color:#eee8f8}
+  body.dark .examples button{background:var(--d3);color:#eee8f8}
+  body.dark .btn.ghost{background:var(--d3);color:#eee8f8}
+  body.dark .btn.sec{background:var(--d3);color:#eee8f8}
+  body.dark #found{background:var(--d3);border-color:var(--blue);color:#fff}
+  body.dark #found .mini.ghost{background:var(--d2);color:#fff}
+  body.dark .themeCard{background:var(--d2)}
+  body.dark .themeCard .tx{color:#cfc6e0}
+  body.dark .themeCard .tx b{color:#fff}
+  body.dark #card .acts .off{background:var(--d2);color:#7d748f}
+  body.dark .okmsg{background:#173a2a;border-color:#2f7a55;color:#bdf0d2}
+  body.dark .badmsg{background:#46202a;border-color:#8a3a48;color:#ffc9d0}
+  body.dark .dlg .error{color:#ff9a8a}
 
   @media (max-width:760px){
     #panel{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:50vh;border-radius:18px 18px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
     #card{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;border-radius:18px 18px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
-    #fab{bottom:max(10px,env(safe-area-inset-bottom))}
-    body.sheetOpen #fab,body.sheetOpen #hint{display:none}
+    #dock{left:10px;right:10px;width:auto}
+    body.sheetOpen #dock,body.sheetOpen #hint{display:none}
   }
 </style>
 </head>
@@ -91,16 +191,31 @@
 
 <div id="panel">
   <div class="tabs">
-    <button class="tab on" data-tab="contacts">Контакты</button>
+    <button class="tab on" data-tab="contacts">Люди</button>
+    <button class="tab" data-tab="places">Места</button>
     <button class="tab" data-tab="avatar">Я</button>
     <button class="tab" data-tab="home">Дом</button>
+    <button class="tab" data-tab="files">Файлы</button>
     <button class="tab closeTab" id="panelClose" aria-label="Закрыть меню">✕</button>
   </div>
 
   <section id="tab_contacts">
+    <button class="btn green" id="quickBtn">⚡ Быстро словами — новый контакт</button>
     <ul id="contactList"></ul>
     <p class="hintTxt">Нажми на имя — камера найдёт человека в его месте. Всё хранится только в этом браузере (localStorage).</p>
     <button class="btn ghost" id="resetDemo">Вернуть демо-контакты</button>
+  </section>
+
+  <section id="tab_places" class="hidden">
+    <h2>Опиши место</h2>
+    <textarea id="pl_text" rows="3" placeholder="Например: магазин «Ромашка» на улице"></textarea>
+    <div class="examples" id="pl_examples"></div>
+    <div class="info">Фраза превращается в здание или улицу по словам (простой разбор прямо в браузере, без ИИ-сервисов). Незнакомый тип станет нейтральным зданием с твоей подписью.</div>
+    <div class="preview" id="pl_preview"></div>
+    <button class="btn" id="pl_add">Добавить в мир</button>
+    <div class="hintTxt" id="pl_msg"></div>
+    <h2>Мои места</h2>
+    <ul id="placeList"></ul>
   </section>
 
   <section id="tab_avatar" class="hidden">
@@ -119,6 +234,21 @@
     <input type="range" id="s_cloth" min="0" max="360" step="1" value="210">
   </section>
 
+  <section id="tab_files" class="hidden">
+    <h2>Стиль мира</h2>
+    <button class="btn" id="styleBtn2">🎨 Выбрать стиль мира</button>
+    <div class="hintTxt" id="styleNow"></div>
+    <h2>Файлы и копия</h2>
+    <button class="btn green" id="importBtn">📥 Импорт контактов (.vcf, .csv)</button>
+    <div class="hintTxt">Файл из телефона или Google Контактов. Читается прямо в браузере, никуда не отправляется. Перед добавлением покажу, что нашёл.</div>
+    <button class="btn" id="backupSave">💾 Сохранить копию мира (.json)</button>
+    <button class="btn sec" id="backupLoad">📂 Загрузить копию мира (.json)</button>
+    <div class="hintTxt">Копия — это один файл со всеми людьми, своими местами, стилем мира и аватаром. Загрузка заменяет текущий мир.</div>
+    <div class="okmsg hidden" id="files_msg" role="status"></div>
+    <input type="file" id="importFile" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv,text/plain" hidden>
+    <input type="file" id="backupFile" accept=".json,application/json" hidden>
+  </section>
+
   <section id="tab_home" class="hidden">
     <h2>Гостиная</h2>
     <button class="btn" id="addSofa">Добавить диван</button>
@@ -129,38 +259,125 @@
   </section>
 </div>
 
-<div id="fab">
-  <button class="fabBtn" id="menuBtn">☰ Меню</button>
-  <button class="fabBtn green" id="addBtn">＋ Контакт</button>
+<div id="dock">
+  <div id="found" class="hidden"><div class="ftxt" id="foundTxt"></div><button class="mini" id="foundCard">Карточка</button><button class="mini ghost" id="foundClose" aria-label="Убрать отметку">✕</button></div>
+  <div id="results" class="hidden"></div>
+  <div class="dockBtns">
+    <button class="fabBtn" id="menuBtn">☰ Меню</button>
+    <button class="fabBtn green" id="addBtn">＋ Контакт</button>
+    <button class="fabBtn orange" id="addPlaceBtn">＋ Место</button>
+    <button class="fabBtn purple" id="styleBtn" aria-label="Стиль мира">🎨 Стиль</button>
+  </div>
+  <div class="searchRow">
+    <input id="q" type="search" placeholder="Найти человека в мире…" autocomplete="off" autocapitalize="off" enterkeyhint="search" aria-label="Поиск человека по имени">
+    <button id="qClear" class="hidden" aria-label="Очистить поиск">✕</button>
+  </div>
 </div>
 
 <div id="hint">Крути — вращать · щипок/колесо — приблизить · тап по человечку — карточка</div>
 
 <div id="card" class="hidden" role="dialog" aria-label="Карточка контакта"></div>
 
-<div id="addDlg" class="hidden">
-  <form id="addForm" autocomplete="off" novalidate>
-    <h3>Новый контакт</h3>
-    <label>Имя
-      <input id="f_name" maxlength="40" placeholder="Например, Аня из клуба">
+<div id="addDlg" class="dlg hidden">
+  <div class="dlgBox">
+    <h3>Новый человек</h3>
+    <div class="seg"><button type="button" id="segDesc" class="on">⚡ Быстро словами</button><button type="button" id="segManual">Вручную</button></div>
+
+    <section id="descBox">
+      <label>Опиши контакт одной фразой — заполню поля сам
+        <textarea id="d_text" rows="3" maxlength="300" placeholder="Аня, подруга из кафе, блондинка в красной куртке, +972 50 123 4567"></textarea>
+      </label>
+      <div class="examples" id="d_examples"></div>
+      <div class="info">Из фразы достаю имя, телефон, место (Дом, Клуб, Кафе, Работа, Парк), роль и внешность (волосы, одежда, очки, шапка). Это простой разбор прямо в браузере, без ИИ-сервисов.</div>
+      <div class="preview" id="d_preview"></div>
+      <label>Телефон (необязательно, если его нет во фразе)
+        <input id="d_phone" type="tel" inputmode="tel" maxlength="24" placeholder="+972 50 123 4567">
+      </label>
+      <div class="error" id="d_err"></div>
+      <div class="btns">
+        <button type="button" class="btn sec" id="d_parse">🔍 Разобрать фразу</button>
+        <button type="button" class="btn" id="d_create">✔ Создать сразу</button>
+      </div>
+      <div class="btns"><button type="button" class="btn ghost" id="d_cancel">Отмена</button></div>
+    </section>
+
+    <form id="addForm" class="hidden" autocomplete="off" novalidate>
+      <div class="okmsg" id="f_status" role="status"></div>
+      <label>Имя
+        <input id="f_name" maxlength="40" placeholder="Например, Аня из клуба">
+      </label>
+      <label>Где познакомились (место в мире)
+        <select id="f_place"></select>
+      </label>
+      <label>Телефон
+        <input id="f_phone" type="tel" inputmode="tel" maxlength="24" placeholder="+49 151 23456789">
+        <div class="help">С «+» и кодом страны — тогда сработают WhatsApp, Telegram и Signal.</div>
+      </label>
+      <label>Telegram username
+        <input id="f_user" maxlength="33" placeholder="@username" autocapitalize="none">
+      </label>
+      <label>Заметка (необязательно)
+        <input id="f_note" maxlength="140" placeholder="Например, диджей, любит кофе">
+      </label>
+      <div class="error" id="f_err"></div>
+      <div class="btns">
+        <button type="button" class="btn ghost" id="f_cancel">Отмена</button>
+        <button type="submit" class="btn">Добавить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="themeDlg" class="dlg hidden" role="dialog" aria-label="Стиль мира">
+  <div class="dlgBox">
+    <h3 id="themeTitle">🎨 Выбери стиль мира</h3>
+    <div style="font-size:13px;color:#678">Нажми на стиль — мир за окном сразу изменится.</div>
+    <div class="themeGrid" id="themeGrid"></div>
+    <label class="chk"><input type="checkbox" id="askTheme"> Показывать этот выбор при каждом открытии</label>
+    <div class="btns"><button type="button" class="btn" id="themeOk">Продолжить</button></div>
+  </div>
+</div>
+
+<div id="importDlg" class="dlg hidden" role="dialog" aria-label="Импорт контактов">
+  <div class="dlgBox">
+    <h3>📥 Импорт контактов</h3>
+    <div id="imp_file" style="font-size:13px;color:#678"></div>
+    <div class="statRow" id="imp_stats"></div>
+    <ul class="impList" id="imp_list"></ul>
+    <label>Если место не угадано, поставить в:
+      <select id="imp_place"></select>
     </label>
-    <label>Где познакомились (место в мире)
-      <select id="f_place"></select>
-    </label>
-    <label>Телефон
-      <input id="f_phone" type="tel" inputmode="tel" maxlength="24" placeholder="+49 151 23456789">
-      <div class="help">С «+» и кодом страны — тогда сработают WhatsApp, Telegram и Signal.</div>
-    </label>
-    <label>Telegram username
-      <input id="f_user" maxlength="33" placeholder="@username" autocapitalize="none">
-    </label>
-    <label>Заметка (необязательно)
-      <input id="f_note" maxlength="80" placeholder="Например, диджей, любит кофе">
-    </label>
-    <div class="error" id="f_err"></div>
+    <label class="chk"><input type="checkbox" id="imp_nophone" checked> Добавлять и тех, у кого нет телефона</label>
+    <div class="help" id="imp_note" style="font-size:12px;color:#789"></div>
+    <div class="error" id="imp_err"></div>
     <div class="btns">
-      <button type="button" class="btn ghost" id="f_cancel">Отмена</button>
-      <button type="submit" class="btn">Добавить</button>
+      <button type="button" class="btn ghost" id="imp_cancel">Отмена</button>
+      <button type="button" class="btn" id="imp_ok">Добавить</button>
+    </div>
+  </div>
+</div>
+
+<div id="editDlg" class="dlg hidden">
+  <form class="dlgBox" id="editForm" autocomplete="off" novalidate>
+    <h3>Изменить человека</h3>
+    <label>Имя <input id="e_name" maxlength="40"></label>
+    <label>Место <select id="e_place"></select></label>
+    <label>Телефон <input id="e_phone" type="tel" inputmode="tel" maxlength="24" placeholder="+49 151 23456789"></label>
+    <label>Telegram username <input id="e_user" maxlength="33" placeholder="@username" autocapitalize="none"></label>
+    <label>Заметка <input id="e_note" maxlength="140"></label>
+    <div class="info">Внешность</div>
+    <div class="colors3">
+      <label>Волосы <input type="color" id="e_hair"></label>
+      <label>Одежда <input type="color" id="e_cloth"></label>
+      <label>Кожа <input type="color" id="e_skin"></label>
+    </div>
+    <label>Причёска
+      <select id="e_style"><option value="0">Короткая</option><option value="1">Пучок</option><option value="2">Длинные волосы</option></select>
+    </label>
+    <div class="error" id="e_err"></div>
+    <div class="btns">
+      <button type="button" class="btn ghost" id="e_cancel">Отмена</button>
+      <button type="submit" class="btn">Сохранить</button>
     </div>
   </form>
 </div>
@@ -215,10 +432,62 @@ function mulberry32(a) {
 }
 const worldRand = mulberry32(20261122);
 
+// ====== Стили мира ======
+// Каждый стиль меняет: небо, туман, свет, землю, цвета всех зданий/деревьев/дорожек, окна и цвет интерфейса.
+const THEME_KEY = 'phoneHouse.theme.v1', THEME_ASK_KEY = 'phoneHouse.themeAsk.v1';
+const THEMES = {
+  classic: {
+    title: 'Уютный', icon: '🏡', desc: 'Тёплый дневной мир, как был раньше.', pv: ['#bfe6ff', '#7ccf55'],
+    sky: 0xbfe6ff, fog: [0xbfe6ff, 150, 330], hemi: [0xfff6e5, 0x6a9a3a, 1.4], sun: [0xfff1d6, 1.5, [12, 20, 10]], grad: [110, 190, 255],
+    grass: { base: '#7ccf55', h: 92, hr: 25, s: 55, l: 45, lr: 20 }, outline: 0x1b1b2f, win: 0xffe9a8, glass: null, room: 6,
+    accent: '#3d8fd6', dark: false, tint: null
+  },
+  cartoon: {
+    title: 'Мультяшный', icon: '🎈', desc: 'Яркие сочные цвета и весёлый контрастный свет.', pv: ['#58c8ff', '#4fe02e'],
+    sky: 0x5cc8ff, fog: [0xa5e6ff, 120, 300], hemi: [0xffffff, 0x78e04a, 1.7], sun: [0xffffff, 2.3, [14, 22, 8]], grad: [80, 170, 255],
+    grass: { base: '#4fe02e', h: 96, hr: 24, s: 78, l: 46, lr: 14 }, outline: 0x10203f, win: 0xfff08a, glass: 0xa6ecff, room: 6,
+    accent: '#ff6f2c', dark: false, tint: { sat: 1.4, satAdd: 0.07, litTo: 0.58, litK: 0.14 }, clouds: true
+  },
+  gothic: {
+    title: 'Готика', icon: '🦇', desc: 'Тёмное небо, туман, холодный лунный свет и мрачные тона.', pv: ['#1b1226', '#352a3f'],
+    sky: 0x1a1126, fog: [0x2a1d3a, 60, 220], hemi: [0x8a86c0, 0x3a2438, 1.3], sun: [0xb4c0ff, 1.45, [-16, 24, -10]], grad: [60, 135, 240],
+    grass: { base: '#2f2640', h: 262, hr: 40, s: 24, l: 17, lr: 10 }, outline: 0x07040c, win: 0xffb347, glass: 0xe89a3c, room: 9,
+    accent: '#9a3566', dark: true, tint: { mix: 0x5a2a50, amt: 0.38, sat: 0.62, lit: 0.82 }, stars: true, moon: true, moonColor: 0xe6e9ff
+  },
+  neon: {
+    title: 'Неон', icon: '🌃', desc: 'Тёмно-синяя киберночь с яркими бирюзовыми и розовыми огнями.', pv: ['#090d2c', '#101a52'],
+    sky: 0x070b24, fog: [0x0a1030, 70, 260], hemi: [0x5a6cff, 0x1a0a40, 1.05], sun: [0x9a7bff, 1.0, [10, 20, 12]], grad: [60, 140, 250],
+    grass: { base: '#0b1030', h: 225, hr: 30, s: 60, l: 9, lr: 8, grid: '#18d8ff', grid2: '#ff2fd0' }, outline: 0x22e0ff, win: 0xff4fd8, glass: 0x2af0ff, room: 10,
+    accent: '#16b8d8', dark: true, tint: { mix: 0x16205e, amt: 0.5, sat: 1.25, lit: 0.8 }, stars: true, moon: true, moonColor: 0xff6ad5
+  }
+};
+const THEME_KEYS = Object.keys(THEMES);
+let themeKey = (() => { const v = loadJSON(THEME_KEY); return THEMES[v] ? v : 'classic'; })();
+let THEME = THEMES[themeKey];
+const themed = [], glowList = [];
+function tintHex(hex) {
+  const T = THEME.tint;
+  if (!T) return hex;
+  const c = new THREE.Color(hex), o = {};
+  c.getHSL(o, THREE.SRGBColorSpace);
+  let s = o.s * (T.sat != null ? T.sat : 1) + (o.s > 0.08 ? (T.satAdd || 0) : 0);
+  let l = o.l * (T.lit != null ? T.lit : 1);
+  if (T.litTo != null) l += (T.litTo - l) * T.litK;
+  c.setHSL(o.h, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l)), THREE.SRGBColorSpace);
+  if (T.mix != null) c.lerp(new THREE.Color(T.mix), T.amt);
+  return c.getHex();
+}
+// светящиеся материалы (окна): цвет берётся из стиля
+function glowMat(base, role) {
+  const m = new THREE.MeshBasicMaterial({ color: THEME[role] != null ? THEME[role] : base });
+  glowList.push({ m, base, role });
+  return m;
+}
+
 // ====== Сцена ======
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xbfe6ff);
-scene.fog = new THREE.Fog(0xbfe6ff, 150, 330);
+scene.background = new THREE.Color(THEME.sky);
+scene.fog = new THREE.Fog(THEME.fog[0], THEME.fog[1], THEME.fog[2]);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 600);
 let renderer;
@@ -232,17 +501,24 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
-scene.add(new THREE.HemisphereLight(0xfff6e5, 0x6a9a3a, 1.4));
-const sun = new THREE.DirectionalLight(0xfff1d6, 1.5);
-sun.position.set(12, 20, 10);
+const hemi = new THREE.HemisphereLight(THEME.hemi[0], THEME.hemi[1], THEME.hemi[2]);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(THEME.sun[0], THEME.sun[1]);
+sun.position.set(THEME.sun[2][0], THEME.sun[2][1], THEME.sun[2][2]);
 scene.add(sun);
 
 // ====== Мультяшные материалы ======
-const gradTex = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
+const gradTex = new THREE.DataTexture(new Uint8Array(THEME.grad), 3, 1, THREE.RedFormat);
 gradTex.minFilter = gradTex.magFilter = THREE.NearestFilter;
 gradTex.needsUpdate = true;
-const toon = color => new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
-const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b1b2f, side: THREE.BackSide });
+// toon — материал мира (меняет цвет вместе со стилем); toonN — «неизменный» (для людей)
+const toon = color => {
+  const m = new THREE.MeshToonMaterial({ color: tintHex(color), gradientMap: gradTex });
+  themed.push({ m, base: color });
+  return m;
+};
+const toonN = color => new THREE.MeshToonMaterial({ color, gradientMap: gradTex });
+const outlineMat = new THREE.MeshBasicMaterial({ color: THEME.outline, side: THREE.BackSide });
 
 function part(geo, mat, parent, x = 0, y = 0, z = 0, outline = true) {
   const m = new THREE.Mesh(geo, mat);
@@ -286,20 +562,30 @@ function makeLabel(text, { h = 1, bg = 'rgba(255,255,255,.95)', fg = '#233', fon
 }
 
 // ====== Земля и дорожки ======
+function paintGrass(c, rnd, G) {
+  const g = c.getContext('2d');
+  g.fillStyle = G.base;
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2500; i++) {
+    g.fillStyle = 'hsl(' + (G.h + rnd() * G.hr) + ',' + G.s + '%,' + (G.l + rnd() * G.lr) + '%)';
+    g.fillRect(rnd() * 256, rnd() * 256, 2, 3 + rnd() * 4);
+  }
+  if (G.grid) {   // неоновая сетка на земле
+    g.globalAlpha = 0.85;
+    g.fillStyle = G.grid; g.fillRect(0, 0, 256, 3);
+    g.fillStyle = G.grid2 || G.grid; g.fillRect(0, 0, 3, 256);
+    g.globalAlpha = 1;
+  }
+}
 function grassTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#7ccf55';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2500; i++) {
-    g.fillStyle = `hsl(${92 + worldRand() * 25},55%,${45 + worldRand() * 20}%)`;
-    g.fillRect(worldRand() * 256, worldRand() * 256, 2, 3 + worldRand() * 4);
-  }
+  paintGrass(c, worldRand, THEME.grass);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(40, 40);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 const ground = new THREE.Mesh(
@@ -308,6 +594,43 @@ const ground = new THREE.Mesh(
 );
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
+
+// ====== Небо: звёзды, луна, облака (что показывать — решает стиль) ======
+const skyRand = mulberry32(777);
+const stars = (() => {
+  const n = 450, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = skyRand() * Math.PI * 2, e = 0.05 + skyRand() * 1.4, r = 280;
+    pos[i * 3] = Math.cos(a) * Math.cos(e) * r; pos[i * 3 + 1] = Math.sin(e) * r; pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.9 }));
+  p.frustumCulled = false; p.visible = false;
+  scene.add(p);
+  return p;
+})();
+const moon = new THREE.Mesh(new THREE.SphereGeometry(11, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8ecff, fog: false }));
+moon.position.set(-110, 70, -170); moon.visible = false;
+scene.add(moon);
+const clouds = new THREE.Group();
+{
+  const cm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + skyRand() * 0.5, r = 62 + skyRand() * 30;
+    const cl = new THREE.Group();
+    cl.position.set(Math.cos(a) * r, 9 + skyRand() * 8, Math.sin(a) * r);
+    for (let k = 0; k < 4; k++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(2.6 + skyRand() * 1.6, 12, 9), cm);
+      s.position.set((k - 1.5) * 2.8, skyRand() * 1.2, skyRand() * 1.6);
+      s.scale.y = 0.62;
+      cl.add(s);
+    }
+    clouds.add(cl);
+  }
+  clouds.visible = false;
+  scene.add(clouds);
+}
 
 const SAND = toon(0xe9d6a6);
 function pathBetween(ax, az, bx, bz, width = 1.6) {
@@ -327,6 +650,7 @@ const PLACES = {
   park: { title: 'Парк',  color: '#3ea35a', cx: -14, cz: -18, rect: [-21, -8, -23, -12],       obstacles: [{ x: -15.5, z: -18, r: 3.3 }, { x: -10.5, z: -14.5, r: 0.9 }, { x: -20, z: -21, r: 0.9 }, { x: -9.5, z: -21.5, r: 0.9 }, { x: -19.5, z: -13.8, r: 0.9 }], view: [-14, 1.5, -17], dist: 20 }
 };
 const PLACE_KEYS = Object.keys(PLACES);
+const SLOTS = [[-31, -2], [31, -1], [-31, -18], [31, -18], [-14, 22], [14, 22], [-30, 20], [30, 20], [0, -34], [-16, -34], [16, -34], [-31, -34], [31, -34]];
 
 function placeGroup(key) {
   const p = PLACES[key];
@@ -415,7 +739,7 @@ addSign('cafe', 5.6, 1.5);
   box(W + 2, 0.06, 6.2, toon(0xcfd8dc), g, 0, 0.03, 6.3, false);   // площадка
   box(W, H, D, toon(0xb0bec5), g, 0, H / 2, 0);
   box(W + 0.4, 0.4, D + 0.4, toon(0x607d8b), g, 0, H + 0.2, 0);
-  const glass = new THREE.MeshBasicMaterial({ color: 0x9fdcff });
+  const glass = glowMat(0x9fdcff, 'glass');
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
     if (r === 0 && (c === 1 || c === 2)) continue;
     box(1.5, 1.4, 0.06, glass, g, -3.6 + c * 2.4, 1.9 + r * 2.2, D / 2 + 0.03);
@@ -448,7 +772,7 @@ function makeBush(x, z, s) {
 }
 {
   const park = PLACES.park;
-  const pond = part(new THREE.CylinderGeometry(3.0, 3.0, 0.06, 28), new THREE.MeshToonMaterial({ color: 0x5ec6ff, gradientMap: gradTex }), scene, -15.5, 0.04, -18, false);
+  const pond = part(new THREE.CylinderGeometry(3.0, 3.0, 0.06, 28), toon(0x5ec6ff), scene, -15.5, 0.04, -18, false);
   part(new THREE.TorusGeometry(3.05, 0.14, 8, 32), toon(0xd7c9a8), scene, -15.5, 0.06, -18, false).rotation.x = Math.PI / 2;
   park.pond = pond;
   for (const [x, z, s] of [[-20, -21, 1.0], [-9.5, -21.5, 1.1], [-19.5, -13.8, 0.9]]) makeTree(x, z, s);
@@ -474,10 +798,11 @@ addSign('home', 12.8, 1.4);
 // --- Деревья и кусты вокруг (не заходят на места) ---
 function inAnyPlace(x, z) {
   if (Math.hypot(x, z) < 4 || (Math.abs(x) < 3 && Math.abs(z) < 3.5) || (Math.abs(x) < 1.7 && z > 0)) return true;
-  for (const k of PLACE_KEYS) {
+  for (const k of ['home', 'club', 'cafe', 'work', 'park']) {
     const [x0, x1, z0, z1] = PLACES[k].rect;
     if (x > x0 - 5 && x < x1 + 5 && z > z0 - 7 && z < z1 + 4) return true;
   }
+  for (const [sx, sz] of SLOTS) if (Math.hypot(x - sx, z - sz) < 10) return true;
   return false;
 }
 function freeSpot() {
@@ -502,7 +827,7 @@ const WALL_MAT = toon(0xfff3e0);
 const SLAB = toon(0xd9c3a5);
 const WOOD = toon(0xe8b98a);
 const ROOF = toon(0xe26a4f);
-const WIN = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+const WIN = glowMat(0xffe9a8, 'win');
 
 function addWin(x, y, z, sx, sy, sz) { box(sx, sy, sz, WIN, tower, x, y, z); }
 
@@ -631,11 +956,11 @@ $('removeLast').onclick = removeLast;
 renderList();
 
 // ====== Аватар: фабрика (для меня и для контактов) ======
-const eyeWhite = toon(0xffffff), pupilMat = toon(0x1a1a1a), mouthMat = toon(0xc0392b), cheekMat = toon(0xff9aa2), shoeMat = toon(0x2b2b2b);
+const eyeWhite = toonN(0xffffff), pupilMat = toonN(0x1a1a1a), mouthMat = toonN(0xc0392b), cheekMat = toonN(0xff9aa2), shoeMat = toonN(0x2b2b2b);
 
 function makeAvatar(hairStyle = 0) {
   const A = {};
-  A.mats = { skin: toon(0xf2c9a0), hair: toon(0x3b2a1a), cloth: toon(0x3d8fd6), pants: toon(0x34456b) };
+  A.mats = { skin: toonN(0xf2c9a0), hair: toonN(0x3b2a1a), cloth: toonN(0x3d8fd6), pants: toonN(0x34456b) };
   A.eyeScale = 1;
   A.root = new THREE.Group();
   const shadow = new THREE.Mesh(
@@ -733,6 +1058,181 @@ function animateMe(t) {
   blinkEyes(ME, t);
 }
 
+// ====== Свои места: «Опиши место» ======
+const PLACES_KEY = 'phoneHouse.places.v1';
+const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
+
+// Виды зданий: слова для разбора, цвета, этажность по умолчанию
+const KINDS_P = {
+  shop:     { re: /магазин|лавк|супермаркет|продукт|маркет|ларек|универмаг|бутик|рынок|киоск/, title: 'Магазин', color: '#1fa38a', wall: 0x9be0c8, floors: 1, W: 7 },
+  hospital: { re: /больниц|аптек|клиник|поликлиник|врач/, title: 'Больница', color: '#d64545', wall: 0xf4f8fb, floors: 2, W: 7 },
+  school:   { re: /школ|универ|институт|колледж|академ|библиотек|садик/, title: 'Школа', color: '#c0653f', wall: 0xdc9470, floors: 2, W: 8 },
+  gym:      { re: /спортзал|фитнес|качалк|бассейн|стадион|спорт/, title: 'Спортзал', color: '#3a7bd5', wall: 0x7fb2ea, floors: 1, W: 7 },
+  cafe:     { re: /кафе|кофейн|ресторан|пекарн|пиццер|столов|бистро/, title: 'Кафе', color: '#e0883a', wall: 0xffe0b2, floors: 1, W: 6 },
+  club:     { re: /клуб|дискот|(^|[^а-я])бар(е|а|у|ом)?($|[^а-я])/, title: 'Клуб', color: '#b05cff', wall: 0x7a5cc4, floors: 1, W: 7 },
+  office:   { re: /офис|работ|бизнес|завод|фабрик|склад/, title: 'Офис', color: '#3a7bd5', wall: 0xb0bec5, floors: 4, W: 8 },
+  park:     { re: /парк|сквер|(^|[^а-я])сад|(^|[^а-я])лес|площадк/, title: 'Парк', color: '#3ea35a', wall: 0x6fd66a, floors: 0, W: 9 },
+  house:    { re: /дом|коттедж|квартир|особняк|вилл|дач|жил/, title: 'Дом', color: '#ff8a65', wall: 0xffd9b8, floors: 1, W: 5.5 },
+  street:   { re: /улиц|дорог|площад|переул|проспект|бульвар|аллея|шоссе/, title: 'Улица', color: '#6b7280', wall: 0x6b7280, floors: 0, W: 14 },
+  other:    { re: /$^/, title: 'Здание', color: '#8a8fa3', wall: 0xc9c9d6, floors: 2, W: 6 }
+};
+const KIND_ORDER = ['shop', 'hospital', 'school', 'gym', 'cafe', 'club', 'office', 'park', 'house', 'street'];
+
+function parseFloors(t) {
+  if (/одноэтаж/.test(t)) return 1;
+  if (/двухэтаж|двух этаж/.test(t)) return 2;
+  if (/трехэтаж|трех этаж/.test(t)) return 3;
+  if (/четырехэтаж|четырех этаж/.test(t)) return 4;
+  if (/пятиэтаж/.test(t)) return 5;
+  if (/высотк|многоэтаж|небоскреб/.test(t)) return 6;
+  const m = t.match(/(\d+)\s*-?\s*(?:этаж|эт\b)/);
+  if (m) return Math.max(1, Math.min(6, parseInt(m[1], 10)));
+  return null;
+}
+function parsePlaceText(text) {
+  const raw = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const t = norm(raw);
+  let kind = 'other';
+  for (const k of KIND_ORDER) if (KINDS_P[k].re.test(t)) { kind = k; break; }
+  const kd = KINDS_P[kind];
+  const fl = parseFloors(t);
+  let floors = kd.floors;
+  if (fl && kd.floors) floors = fl;
+  const q = raw.match(/[«"“]([^»"”]{1,30})[»"”]/);
+  let title;
+  const floorWord = { 2: 'Двухэтажный дом', 3: 'Трёхэтажный дом', 4: 'Четырёхэтажный дом', 5: 'Пятиэтажный дом', 6: 'Высотка' };
+  if (kind === 'other') title = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Здание';
+  else if (q) title = kd.title + ' «' + q[1].trim() + '»';
+  else if (kind === 'house' && floors >= 2) title = floorWord[floors] || 'Дом';
+  else title = kd.title;
+  if (title.length > 26) title = title.slice(0, 25) + '…';
+  return { kind, floors, title, text: raw, recognized: kind !== 'other' };
+}
+
+function hashPick(arr, h) { return arr[h % arr.length]; }
+
+function buildPlaceMeshes(def, cx, cz) {
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  scene.add(g);
+  const kd = KINDS_P[def.kind];
+  const h = hashStr(def.text + def.title);
+  const place = {
+    title: def.title, color: kd.color, cx, cz, custom: true, kind: def.kind, group: g,
+    rect: [cx - 4, cx + 4, cz + 3.4, cz + 7], obstacles: [], view: [cx, 2, cz + 2], dist: 17
+  };
+  let signY;
+  if (def.kind === 'street') {
+    box(14, 0.04, 4, toon(0x6b7280), g, 0, 0.02, 0, false);
+    box(14, 0.05, 0.9, toon(0xe9d6a6), g, 0, 0.025, -2.45, false);
+    box(14, 0.05, 0.9, toon(0xe9d6a6), g, 0, 0.025, 2.45, false);
+    for (let i = -3; i <= 3; i++) box(1, 0.05, 0.15, toon(0xffffff), g, i * 1.9, 0.05, 0, false);
+    for (const lx of [-5.5, 5.5]) {
+      part(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), toon(0x333333), g, lx, 1.5, -2.5, false);
+      part(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }), g, lx, 3.05, -2.5, false);
+    }
+    place.rect = [cx - 6.2, cx + 6.2, cz - 1.5, cz + 1.5];
+    place.view = [cx, 1, cz]; place.dist = 15; signY = 3.4;
+  } else if (def.kind === 'park') {
+    part(new THREE.CylinderGeometry(5.4, 5.4, 0.05, 28), toon(0x6fd66a), g, 0, 0.03, 0, false);
+    [[-3, -2.5, 1], [3.2, -2, 0.9], [0.5, -3.6, 1.1]].forEach(([x, z, sc]) => { makeTree(x, z, sc, g); place.obstacles.push({ x: cx + x, z: cz + z, r: 0.9 }); });
+    box(2, 0.12, 0.6, toon(0x8a5a33), g, 2.5, 0.5, 2.5);
+    box(2, 0.5, 0.1, toon(0x8a5a33), g, 2.5, 0.85, 2.25);
+    place.obstacles.push({ x: cx + 2.5, z: cz + 2.5, r: 1.0 });
+    place.rect = [cx - 4.5, cx + 4.5, cz - 3.5, cz + 4.5];
+    place.view = [cx, 1.5, cz]; signY = 5;
+  } else {
+    const W = kd.W, D = 5;
+    const floors = def.floors || 1;
+    const H = floors * 3 + (def.kind === 'house' ? 0 : 0.4);
+    const wallMat = toon(kd.wall);
+    box(W, H, D, wallMat, g, 0, H / 2, 0);
+    // дверь
+    box(1.2, 2.2, 0.08, toon(0x6b4a2e), g, 0, 1.1, D / 2 + 0.05);
+    const glass = glowMat(def.kind === 'club' ? 0x3a2a66 : 0xcdeeff, 'glass');
+    const cols = Math.max(2, Math.round(W / 2.4));
+    for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
+      const x = -W / 2 + (c + 0.5) * (W / cols);
+      if (f === 0 && Math.abs(x) < 1.4) continue;
+      if (f === 0 && def.kind === 'shop') continue;
+      box(1.1, 1.0, 0.06, glass, g, x, f * 3 + 1.8, D / 2 + 0.03);
+    }
+    if (def.kind === 'house') {
+      const roof = part(new THREE.ConeGeometry(W * 0.78, 2.2, 4), toon(hashPick([0xe26a4f, 0x8a5a33, 0x5b7fb5, 0x6a9a3a], h)), g, 0, H + 1.1, 0);
+      roof.rotation.y = Math.PI / 4;
+      signY = H + 4.2;
+    } else {
+      box(W + 0.4, 0.35, D + 0.4, toon(0x546e7a), g, 0, H + 0.17, 0);
+      signY = H + 2.2;
+    }
+    if (def.kind === 'shop' || def.kind === 'cafe') {
+      box(W - 1.0, 1.6, 0.06, glass, g, 0, 1.4, D / 2 + 0.03);
+      const n = Math.round((W + 0.4) / 0.9);
+      for (let i = 0; i < n; i++) {
+        const s2 = box((W + 0.4) / n, 0.1, 1.2, toon(i % 2 ? 0xffffff : (def.kind === 'shop' ? 0x1fa38a : 0xe74c3c)), g, -(W + 0.4) / 2 + (i + 0.5) * (W + 0.4) / n, 2.75, D / 2 + 0.55);
+        s2.rotation.x = 0.2;
+      }
+    }
+    if (def.kind === 'hospital') {
+      box(0.9, 0.3, 0.08, toon(0xe53935), g, 0, H - 0.6, D / 2 + 0.06, false);
+      box(0.3, 0.9, 0.08, toon(0xe53935), g, 0, H - 0.6, D / 2 + 0.06, false);
+    }
+    // дорожка и кусты
+    box(1.4, 0.03, 4.4, toon(0xe9d6a6), g, 0, 0.015, D / 2 + 2.2, false);
+    for (const bx of [-W / 2 - 0.2, W / 2 + 0.2]) {
+      const b = part(new THREE.SphereGeometry(0.5, 12, 9), bushMat, g, bx, 0.3, D / 2 + 0.5); b.scale.set(1, 0.8, 1);
+    }
+    place.rect = [cx - W / 2 - 1, cx + W / 2 + 1, cz + D / 2 + 1.0, cz + D / 2 + 4.8];
+    place.view = [cx, Math.max(2, H / 3), cz + 2]; place.dist = 20 + H * 1.2;
+  }
+  const sign = makeLabel(def.title, { h: 1.4, bg: kd.color, fg: '#fff', font: 64, pad: 34, border: '#ffffff' });
+  sign.position.set(0, signY, 0);
+  g.add(sign);
+  return place;
+}
+
+const customDefs = [];       // сохранённые описания мест
+function customSlotFree(i) { return !customDefs.some(d => d.slot === i); }
+function installPlace(def) {
+  const [cx, cz] = SLOTS[def.slot];
+  const place = buildPlaceMeshes(def, cx, cz);
+  PLACES[def.key] = place;
+  PLACE_KEYS.push(def.key);
+}
+function addPlaceFromText(text) {
+  const slot = SLOTS.findIndex((_, i) => customSlotFree(i));
+  if (slot < 0) return { ok: false, msg: 'Свободные участки закончились. Убери одно из своих мест.' };
+  const p = parsePlaceText(text);
+  if (!text.trim()) return { ok: false, msg: 'Опиши место словами, например «магазин на улице».' };
+  // уникальная подпись
+  let title = p.title, n = 2;
+  while (PLACE_KEYS.some(k => PLACES[k].title === title)) title = p.title.replace(/…$/, '') + ' ' + n++;
+  const def = { key: 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: p.kind, floors: p.floors, title, text: p.text, slot };
+  customDefs.push(def);
+  installPlace(def);
+  saveJSON(PLACES_KEY, customDefs);
+  return { ok: true, key: def.key, recognized: p.recognized };
+}
+function removePlace(key) {
+  const i = customDefs.findIndex(d => d.key === key);
+  if (i < 0) return;
+  scene.remove(PLACES[key].group);
+  customDefs.splice(i, 1);
+  delete PLACES[key];
+  PLACE_KEYS.splice(PLACE_KEYS.indexOf(key), 1);
+  saveJSON(PLACES_KEY, customDefs);
+}
+(loadJSON(PLACES_KEY) || []).forEach(d => {
+  if (d && KINDS_P[d.kind] && Number.isInteger(d.slot) && SLOTS[d.slot] && customSlotFree(d.slot) && typeof d.title === 'string' && /^p-/.test(d.key)) {
+    d.floors = Number.isInteger(d.floors) ? d.floors : KINDS_P[d.kind].floors;
+    d.text = String(d.text || d.title).slice(0, 80);
+    d.title = d.title.slice(0, 30);
+    customDefs.push(d);
+    installPlace(d);
+  }
+});
+
+
 // ====== Контакты ======
 const CONTACTS_KEY = 'phoneHouse.contacts.v1';
 // Все данные ниже — ВЫМЫШЛЕННЫЕ. Номера в диапазоне +1 555 01xx зарезервированы для вымышленных.
@@ -748,18 +1248,202 @@ const DEMO = [
 ];
 let contacts = loadJSON(CONTACTS_KEY);
 if (!Array.isArray(contacts)) { contacts = DEMO.map(c => ({ ...c })); saveJSON(CONTACTS_KEY, contacts); }
-contacts = contacts.filter(c => c && typeof c.name === 'string' && PLACES[c.place]);
+contacts = contacts.filter(c => c && typeof c.name === 'string').map(c => PLACES[c.place] ? c : { ...c, place: 'home' });
 const persist = () => saveJSON(CONTACTS_KEY, contacts);
 
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const UI = { markId: null };   // кого сейчас «отметил» поиск
+const hexNum = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) ? parseInt(v.slice(1), 16) : null;
 function lookFor(c) {
   const h = hashStr(c.id + c.name);
   const skins = [0xf2c9a0, 0xe8b88a, 0xc98f63, 0x9a6a45, 0xffdcc0];
   const hairs = [0x2b1d12, 0x5a3a1e, 0xb9772b, 0x161616, 0xd9b24c, 0x8c3b2e];
+  const o = c.look || {};
+  const clothHue = (h >>> 6) % 360;
+  const clothDef = new THREE.Color().setHSL(clothHue / 360, 0.6, 0.52).getHex();
+  const cloth = hexNum(o.cloth) ?? clothDef;
   return {
-    skin: skins[h % skins.length], hair: hairs[(h >> 3) % hairs.length], clothHue: (h >> 6) % 360,
-    pantsHue: (h >> 12) % 360, style: (h >> 9) % 3, scale: 0.68 + ((h >> 14) % 9) * 0.012, color: `hsl(${(h >> 6) % 360},60%,48%)`
+    skin: hexNum(o.skin) ?? skins[h % skins.length], hair: hexNum(o.hair) ?? hairs[(h >>> 3) % hairs.length], cloth,
+    pantsHue: (h >>> 12) % 360, style: Number.isInteger(o.style) && o.style >= 0 && o.style <= 2 ? o.style : (h >>> 9) % 3,
+    scale: 0.68 + ((h >>> 14) % 9) * 0.012, color: '#' + cloth.toString(16).padStart(6, '0'),
+    acc: Array.isArray(o.acc) ? o.acc.filter(a => a === 'glasses' || a === 'hat' || a === 'beard') : [], hat: hexNum(o.hat) ?? 0x3a3a46
   };
+}
+
+// ====== «Опиши человека»: простой разбор слов (без ИИ и без сети) ======
+const COLOR_WORDS = [
+  ['красн', 0xd63a3a], ['алы', 0xd63a3a], ['бордов', 0x7a1f33], ['рыж', 0xd2691e], ['оранж', 0xf28a30], ['желт', 0xf2c230], ['золот', 0xe0b040],
+  ['салатов', 0x9be15d], ['зелен', 0x3aa655], ['изумруд', 0x1f9e6e], ['бирюз', 0x2bc4b4], ['голуб', 0x5ab9ea], ['син', 0x2f6fd6],
+  ['фиолет', 0x8a4fd0], ['сирен', 0xb48ad8], ['пурпур', 0x9c2fa8], ['розов', 0xf27aa8], ['малинов', 0xc2185b],
+  ['бежев', 0xd9c39a], ['коричнев', 0x7a4a2a], ['каштанов', 0x6b3f22], ['русы', 0x8a6a3a], ['бел', 0xf4f4f4], ['сер', 0x8c8c8c], ['седы', 0xcfcfcf],
+  ['черн', 0x222222], ['темн', 0x2a2a2a], ['блонд', 0xe8c96a], ['светл', 0xe8d48a]
+];
+function colorFromWord(w) {
+  w = norm(w).replace(/[^а-я-]/g, '');
+  if (!w) return null;
+  let mod = 0;
+  const m = w.match(/^(светло|темно|ярко)-(.+)$/);
+  if (m) { mod = m[1] === 'светло' ? 0.4 : m[1] === 'темно' ? -0.4 : 0; w = m[2]; }
+  for (const [stem, hex] of COLOR_WORDS) {
+    if (w.startsWith(stem)) {
+      if (!mod) return hex;
+      const c = new THREE.Color(hex);
+      c.lerp(new THREE.Color(mod > 0 ? 0xffffff : 0x000000), Math.abs(mod));
+      return c.getHex();
+    }
+  }
+  return null;
+}
+const hexCss = n => '#' + n.toString(16).padStart(6, '0');
+const CLOTH_RE = /^(куртк|футболк|плать|кофт|свитер|худи|рубашк|пальт|костюм|толстовк|майк|пиджак|джемпер|жилет|блуз|пуховик|ветровк|сарафан|юбк)/;
+const NOT_A_NAME = /^(рыж|блонд|брюнет|шатен|высок|низк|молод|стар|смугл|светл|темн|красив|весел|добр|девуш|женщин|парен|мужчин|мальчик|девоч|человек|друг|подруг|коллег|сосед|это|мой|моя|мое|один|одна|кто|познаком|встрет|вчера|сегодня|недавн|просто|тут|там|так|еще|уже|очень|такой|такая|клиент|брат|сестр|мам|пап|босс|начальн|шеф|партн|тренер|учител|врач|доктор|знаком|одноклас|кафе|клуб|парк|работ|офис|дом|телефон|номер)|^(в|на|из|и|он|она)$/;
+
+function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+
+const ROLE_DEFS = [
+  ['подруга', /^подруг/], ['друг', /^(друг|друга|другу|другом|друге)$/], ['коллега', /^коллег/], ['клиент', /^клиент/], ['заказчик', /^заказчик/],
+  ['соседка', /^соседк/], ['сосед', /^сосед(?!к)/], ['брат', /^брат/], ['сестра', /^сестр/], ['мама', /^мам(а|ы|е|у|ой)$/], ['папа', /^пап(а|ы|е|у|ой)$/],
+  ['жена', /^жен(а|ы|е|у|ой)$/], ['муж', /^муж(а|у|ем|е)?$/], ['начальник', /^(начальник|босс|шеф)/], ['одноклассник', /^одноклас/],
+  ['знакомый', /^знаком(ый|ая|ого|ой|ые|ому)$/], ['партнёр', /^партнер/], ['тренер', /^тренер/], ['врач', /^(врач|доктор)/], ['учитель', /^(учител|препод)/],
+  ['мастер', /^мастер/], ['диджей', /^диджей/], ['бариста', /^бариста/], ['сотрудник', /^сотрудник/]
+];
+function roleOf(w) { w = norm(w); for (const [name, re] of ROLE_DEFS) if (re.test(w)) return name; return ''; }
+function escRe(s) { return s.replace(/[\\^$.*+?()[\]{|}]/g, '\\$&'); }
+const HAT_RE = /^(шапк|кепк|шляп|бейсболк|панам|берет)/;
+function okNameWord(w) {
+  const n = norm(w);
+  return !NOT_A_NAME.test(n) && !roleOf(n) && !CLOTH_RE.test(n) && !HAT_RE.test(n) && !detectPlace(n).found;
+}
+
+function parsePerson(text) {
+  const raw = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 300);
+  const t = norm(raw);
+  const tokens = t.split(/[\s,.;:!?«»"()]+/).filter(Boolean);
+  const out = { raw, name: '', place: null, placeFound: false, look: {}, phone: '', username: '', role: '', note: '' };
+  if (!raw) return out;
+
+  // имя
+  let startName = '';
+  let m = raw.match(/(?:зовут|имя|по имени|звать)\s+([А-ЯЁA-Z][а-яёa-z-]{1,19})(?:\s+([А-ЯЁA-Z][а-яёa-z-]{1,19}))?/);
+  if (m) out.name = m[1] + (m[2] ? ' ' + m[2] : '');
+  else {
+    m = raw.match(/^\s*([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё-]{1,19})(?:\s+([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё-]{1,19}))?\s*[,:—–-]/);
+    if (m && okNameWord(m[1])) {
+      const two = m[2] && okNameWord(m[2]);
+      out.name = cap(m[1]) + (two ? ' ' + cap(m[2]) : '');
+      startName = m[1] + (two ? ' ' + m[2] : '');
+    } else {
+      m = raw.match(/^\s*([А-ЯЁA-Z][а-яёa-z-]{1,19})(?=\s|$)/);
+      if (m && okNameWord(m[1]) && !colorFromWord(m[1])) { out.name = m[1]; startName = m[1]; }
+    }
+  }
+  // «подруга Аня», «коллега Олег»
+  if (!out.name) {
+    const rt = raw.split(/[\s,.;:!?«»"()]+/).filter(Boolean);
+    for (let i = 0; i < rt.length - 1; i++) {
+      if (roleOf(rt[i]) && /^[А-ЯЁA-Z][а-яёa-z-]{1,19}$/.test(rt[i + 1]) && okNameWord(rt[i + 1])) { out.name = rt[i + 1]; break; }
+    }
+  }
+  // роль
+  for (const w of tokens) { const r = roleOf(w); if (r) { out.role = r; break; } }
+
+  // телефон и username прямо в тексте
+  let rest = raw;
+  const ph = raw.match(/\+?\d[\d\s().-]{5,}\d/);
+  if (ph) { const n = normPhone(ph[0]); if (n.ok && n.value) { out.phone = n.value; rest = rest.replace(ph[0], ' '); } }
+  const us = raw.match(/@([A-Za-z][A-Za-z0-9_]{4,31})/);
+  if (us) { out.username = us[1]; rest = rest.replace(us[0], ' '); }
+
+  // заметка = фраза без имени, телефона и username
+  if (startName) rest = rest.replace(new RegExp('^\\s*' + escRe(startName) + '\\s*[,:—–-]?\\s*'), '');
+  rest = rest.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/,(\s*,)+/g, ',').replace(/^[\s,;:—–-]+|[\s,;:—–.-]+$/g, '');
+  rest = rest.replace(/(^|[\s,;])(?:тел(?:ефон)?|номер|phone|tel|телеграм|telegram|тг|tg)\.?:?\s*$/i, '$1').replace(/^[\s,;:—–-]+|[\s,;:—–.-]+$/g, '');
+  out.note = rest ? cap(rest).slice(0, 140) : '';
+
+  // место
+  const pl = detectPlace(t);
+  if (pl.found) { out.place = pl.key; out.placeFound = true; }
+
+  // пол (для причёски)
+  const fem = /девуш|женщин|девоч|подруг|блондинк|брюнетк|шатенк|(^|\s)она($|\s)|рыжая|высокая|молодая|красивая|милая/.test(t);
+  const mal = /парен|мужчин|мальчик|(^|\s)он($|\s)|рыжий|высокий|бородат|молодой/.test(t);
+  if (/пучок|хвост|булк/.test(t)) out.look.style = 1;
+  else if (/каре|коротк|стрижк|лысы/.test(t)) out.look.style = 0;
+  else if (/длинн/.test(t) || (fem && !mal)) out.look.style = 2;
+  else if (mal) out.look.style = 0;
+
+  // волосы: «<цвет> волосы», либо слова рыжая/блондинка/брюнет...
+  const hi = tokens.findIndex(w => /^волос/.test(w));
+  if (hi > 0) for (let k = hi - 1; k >= Math.max(0, hi - 3); k--) { const c = colorFromWord(tokens[k]); if (c != null) { out.look.hair = c; break; } }
+  if (out.look.hair == null) {
+    if (/рыж/.test(t)) out.look.hair = 0xd2691e;
+    else if (/блонд|светловолос|белокур/.test(t)) out.look.hair = 0xe8c96a;
+    else if (/брюнет|темноволос|черноволос|чернявы/.test(t)) out.look.hair = 0x161616;
+    else if (/шатен|каштанов/.test(t)) out.look.hair = 0x6b3f22;
+    else if (/седой|седая|седые|седоволос/.test(t)) out.look.hair = 0xcfcfcf;
+  }
+
+  // одежда: цвет слева от «куртка/футболка/платье…»
+  for (let i = 0; i < tokens.length && out.look.cloth == null; i++) {
+    if (!CLOTH_RE.test(tokens[i])) continue;
+    for (let k = i - 1; k >= Math.max(0, i - 2); k--) { const c = colorFromWord(tokens[k]); if (c != null) { out.look.cloth = c; break; } }
+  }
+  if (out.look.cloth == null) {
+    for (let i = 0; i < tokens.length - 1; i++) {
+      if (tokens[i] === 'в' || tokens[i] === 'во') { const c = colorFromWord(tokens[i + 1]); if (c != null && !/^(волос|шапк|кепк|шляп|бейсболк|панам|берет|очк)/.test(tokens[i + 2] || '')) { out.look.cloth = c; break; } }
+    }
+  }
+  // кожа
+  if (/смугл|темнокож|загорел/.test(t)) out.look.skin = 0x9a6a45;
+  else if (/светлокож|бледн|белокож/.test(t)) out.look.skin = 0xffdcc0;
+
+  // аксессуары
+  const acc = [];
+  if (/очк/.test(t)) acc.push('glasses');
+  const hatI = tokens.findIndex(w => HAT_RE.test(w));
+  if (hatI >= 0) {
+    acc.push('hat');
+    for (let k = hatI - 1; k >= Math.max(0, hatI - 2); k--) { const c = colorFromWord(tokens[k]); if (c != null) { out.look.hat = c; break; } }
+  }
+  if (/бород|усы|усат|щетин/.test(t)) acc.push('beard');
+  if (acc.length) out.look.acc = acc;
+  return out;
+}
+
+// распознавание места по тексту: у каждого места свои слова
+const BUILTIN_RE = {
+  home: /(^|[^а-я])дом(а|е|у|ом)?($|[^а-я])|сосед|квартир|семь|родн|домашн|(^|[^а-я])(мам|пап)(а|ы|е|у|ой)($|[^а-я])|(^|[^а-я])жен(а|ы|е|у|ой)($|[^а-я])|(^|[^а-я])муж(а|у|ем|е)?($|[^а-я])|брат|сестр|бабушк|дедушк/,
+  club: /клуб|дискот|вечерин|тусов|танц|диджей/,
+  cafe: /кафе|кофе|кофейн|ресторан|пекарн|бариста|(^|[^а-я])бар(е|а|у|ом)?($|[^а-я])/,
+  work: /работ|офис|коллег|начальник|босс|шеф|сотрудник/,
+  park: /парк|сквер|прогулк|спорт|собак|пробеж|гуля/
+};
+// выбор места по тексту: слова после «познакомились», предлог «из/в/на» усиливает совпадение
+function detectPlace(t) {
+  const marker = t.search(/познаком|встрет|виделись|знаком/);
+  const found = [];
+  PLACE_KEYS.forEach(k => {
+    const mm = placeMatch(k, t);
+    if (!mm) return;
+    const pre = t.slice(Math.max(0, mm.idx - 10), mm.idx);
+    const boost = /(^|\s)(из|в|во|на|у|около|возле|рядом с)\s*$/.test(pre) ? 1 : 0;
+    found.push({ key: k, idx: mm.idx, score: mm.score + boost });
+  });
+  let cand = found;
+  if (marker >= 0 && found.some(f => f.idx > marker)) cand = found.filter(f => f.idx > marker);
+  cand.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  return cand.length ? { key: cand[0].key, found: true } : { key: null, found: false };
+}
+function placeMatch(key, t) {
+  const p = PLACES[key];
+  if (!p) return null;
+  if (BUILTIN_RE[key]) { const m = t.match(BUILTIN_RE[key]); return m ? { idx: m.index, score: 1 } : null; }
+  const kd = KINDS_P[p.kind];
+  // слова из подписи, которых нет в общем описании типа («Ромашка» у магазина) — самые точные
+  const words = norm(p.title).split(/[^а-я]+/).filter(w => w.length >= 4).filter(w => !(kd && p.kind !== 'other' && kd.re.test(w))).map(w => w.slice(0, 5));
+  if (words.length) { const m = t.match(new RegExp(words.join('|'))); if (m) return { idx: m.index, score: 2 }; }
+  if (kd && p.kind !== 'other') { const m = t.match(kd.re); if (m) return { idx: m.index, score: 1 }; }
+  return null;
 }
 
 // --- движение внутри места ---
@@ -789,14 +1473,36 @@ const actors = new Map();   // id -> actor
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 const hitGeo = new THREE.CylinderGeometry(0.75, 0.75, 2.3, 8);
 
+function addAccessories(A, look) {
+  const dark = new THREE.MeshBasicMaterial({ color: 0x1a1a22 });
+  if (look.acc.includes('glasses')) {
+    for (const x of [-0.2, 0.2]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 8, 22), dark);
+      ring.position.set(x, 0.03, 0.57);
+      A.head.add(ring);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.026, 0.026), dark);
+    br.position.set(0, 0.06, 0.585);
+    A.head.add(br);
+  }
+  if (look.acc.includes('hat')) {
+    const hm = toonN(look.hat);
+    part(new THREE.CylinderGeometry(0.42, 0.47, 0.32, 18), hm, A.head, 0, 0.58, -0.02);
+    part(new THREE.CylinderGeometry(0.64, 0.64, 0.05, 22), hm, A.head, 0, 0.43, 0.05);
+  }
+  if (look.acc.includes('beard')) {
+    part(new THREE.SphereGeometry(0.3, 14, 10), A.mats.hair, A.head, 0, -0.27, 0.26, false).scale.set(1.05, 0.8, 0.8);
+  }
+}
 function spawnActor(c) {
   const look = lookFor(c);
   const A = makeAvatar(look.style);
   A.mats.skin.color.setHex(look.skin);
   A.mats.hair.color.setHex(look.hair);
-  A.mats.cloth.color.setHSL(look.clothHue / 360, 0.6, 0.52);
+  A.mats.cloth.color.setHex(look.cloth);
   A.mats.pants.color.setHSL(look.pantsHue / 360, 0.35, 0.3);
   A.root.scale.setScalar(look.scale);
+  addAccessories(A, look);
   const tag = makeLabel(c.name.split(' ')[0], { h: 0.8, font: 48, pad: 24, depth: true });
   tag.position.set(0, 3.0, 0);
   A.root.add(tag);
@@ -804,6 +1510,10 @@ function spawnActor(c) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.renderOrder = 15; ring.visible = false;
   A.root.add(ring);
   A.ring = ring;
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 10), new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false }));
+  arrow.rotation.x = Math.PI; arrow.position.y = 3.9; arrow.renderOrder = 16; arrow.visible = false;
+  A.root.add(arrow);
+  A.arrow = arrow;
   const hit = new THREE.Mesh(hitGeo, hitMat);
   hit.position.y = 1.15;
   A.root.add(hit);
@@ -835,7 +1545,10 @@ function angleLerp(a, b, k) {
 }
 function updateActor(a, dt, t) {
   const A = a.A;
-  A.ring.visible = a.held;
+  const marked = UI.markId === a.c.id;
+  A.ring.visible = a.held || marked;
+  A.arrow.visible = marked && !a.held;
+  if (marked) { A.ring.scale.setScalar(1 + Math.sin(t * 6) * 0.12); A.arrow.position.y = 3.8 + Math.sin(t * 5) * 0.18; }
   let moving = false;
   if (a.held) {
     const want = Math.atan2(camera.position.x - a.x, camera.position.z - a.z);
@@ -924,15 +1637,25 @@ let shiftY = 0;
 let followId = null;
 let view = 'all';
 
+function worldBounds() {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  PLACE_KEYS.forEach(k => {
+    const q = PLACES[k];
+    x0 = Math.min(x0, q.cx - 11); x1 = Math.max(x1, q.cx + 11);
+    z0 = Math.min(z0, q.cz - 9); z1 = Math.max(z1, q.cz + (k === 'home' ? 12 : 9));
+  });
+  return { x0, x1, z0, z1 };
+}
 function overviewRadius() {
-  const halfW = 33, halfH = 17;
+  const b = worldBounds();
+  const halfW = (b.x1 - b.x0) / 2 + 6, halfH = (b.z1 - b.z0) / 2;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  return Math.min(125, Math.max(36, Math.max(halfW / (tanV * camera.aspect), halfH / tanV)));
+  return Math.min(170, Math.max(36, Math.max(halfW / (tanV * camera.aspect), halfH / tanV)));
 }
 function focusView(key) {
   view = key;
   followId = null;
-  if (key === 'all') { goal.set(0, 1, -7); radiusGoal = overviewRadius(); phi = camera.aspect < 0.8 ? Math.min(phi, 0.8) : Math.max(phi, 1.0); }
+  if (key === 'all') { const b = worldBounds(); goal.set((b.x0 + b.x1) / 2, 1, (b.z0 + b.z1) / 2); radiusGoal = overviewRadius(); phi = camera.aspect < 0.8 ? Math.min(phi, 0.8) : Math.max(phi, 1.0); }
   else {
     const p = PLACES[key];
     goal.set(p.view[0], p.view[1], p.view[2]);
@@ -987,7 +1710,7 @@ canvas.addEventListener('pointermove', e => {
     phi = Math.min(1.5, Math.max(0.35, phi - (e.clientY - prev.y) * 0.006));
   } else if (pointers.size === 2) {
     const d = dist2();
-    if (d > 0) { radius = Math.min(130, Math.max(5, radius * (pinchDist / d))); radiusGoal = null; }
+    if (d > 0) { radius = Math.min(170, Math.max(5, radius * (pinchDist / d))); radiusGoal = null; }
     pinchDist = d;
   }
 });
@@ -1018,7 +1741,7 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  radius = Math.min(130, Math.max(5, radius * (1 + e.deltaY * 0.001)));
+  radius = Math.min(170, Math.max(5, radius * (1 + e.deltaY * 0.001)));
   radiusGoal = null;
 }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -1041,15 +1764,18 @@ $('menuBtn').onclick = () => setPanel(panel.classList.contains('hidden'));
 setPanel(!isNarrow());
 
 $('panelClose').onclick = () => setPanel(false);
-document.querySelectorAll('#panel .tab[data-tab]').forEach(b => b.onclick = () => {
-  document.querySelectorAll('#panel .tab[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  ['contacts', 'avatar', 'home'].forEach(n => $('tab_' + n).classList.toggle('hidden', n !== b.dataset.tab));
-});
+function setTab(name) {
+  document.querySelectorAll('#panel .tab[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+  ['contacts', 'places', 'avatar', 'home', 'files'].forEach(n => $('tab_' + n).classList.toggle('hidden', n !== name));
+}
+document.querySelectorAll('#panel .tab[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
 // чипы мест
 const chipEls = {};
 function buildChips() {
   const top = $('top');
+  top.innerHTML = '';
+  Object.keys(chipEls).forEach(k => delete chipEls[k]);
   const mk = (key, label) => {
     const b = document.createElement('button');
     b.className = 'chip'; b.textContent = label;
@@ -1062,7 +1788,7 @@ function buildChips() {
 }
 function highlightChips() { for (const k in chipEls) chipEls[k].classList.toggle('on', k === view); }
 buildChips();
-highlightChips();
+highlightChips();   // после смены мест чипы пересобирает refreshPlaceUI()
 
 // список контактов
 function initial(name) { return (name.trim()[0] || '?').toUpperCase(); }
@@ -1098,6 +1824,7 @@ function openCard(id, fly = false) {
   cardId = id;
   const a = actors.get(id);
   if (a) { a.held = true; a.state = 'idle'; a.target = null; }
+  clearMark();
   followId = id; view = null; highlightChips();
   radiusGoal = Math.min(radius, isNarrow() ? 20 : 14);
   if (isNarrow()) setPanel(false);
@@ -1155,10 +1882,20 @@ function renderCard(c) {
   card.appendChild(small);
   if (c.demo) card.appendChild(el('div', 'small', 'Демо-контакт: номер вымышленный, звонить по нему некуда.'));
   const foot = el('div', 'foot');
+  const edit = el('button', 'editBtn', '✏️ Изменить'); edit.onclick = () => openEdit(c.id);
+  foot.appendChild(edit);
   const del = el('button', null, 'Удалить контакт');
   del.onclick = () => { if (confirm('Удалить контакт «' + c.name + '»?')) deleteContact(c.id); };
   foot.appendChild(del);
   card.appendChild(foot);
+}
+function respawnContact(id) {
+  const c = contacts.find(x => x.id === id); if (!c) return;
+  const old = actors.get(id);
+  const wasHeld = old && old.held;
+  despawnActor(id);
+  const a = spawnActor(c);
+  if (wasHeld) a.held = true;
 }
 function moveContact(id, placeKey) {
   const c = contacts.find(x => x.id === id);
@@ -1185,13 +1922,19 @@ renderContacts();
 // добавление контакта
 const addDlg = $('addDlg');
 const fPlace = $('f_place');
-PLACE_KEYS.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PLACES[k].title; fPlace.appendChild(o); });
+fillPlaceSelect(fPlace);
 function openAdd() {
   $('addForm').reset();
+  pendingLook = null;
+  $('f_status').textContent = '';
   $('f_err').textContent = '';
+  $('d_err').textContent = '';
+  descText.value = ''; $('d_phone').value = '';
+  updatePersonPreview();
+  setSeg(true);
   if (view && PLACES[view]) fPlace.value = view;
   addDlg.classList.remove('hidden');
-  setTimeout(() => $('f_name').focus(), 50);
+  if (!isNarrow()) setTimeout(() => descText.focus(), 50);
 }
 function closeAdd() { addDlg.classList.add('hidden'); }
 $('addBtn').onclick = openAdd;
@@ -1209,12 +1952,13 @@ $('addForm').addEventListener('submit', e => {
   if (!ph.value && !us.value) { err.textContent = 'Укажите телефон или Telegram username.'; return; }
   const c = {
     id: 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    name, place: fPlace.value, phone: ph.value, username: us.value, note: $('f_note').value.trim().slice(0, 80)
+    name, place: fPlace.value, phone: ph.value, username: us.value, note: $('f_note').value.trim().slice(0, 140)
   };
+  if (pendingLook) c.look = pendingLook;
   contacts.push(c);
   persist();
   spawnActor(c);
-  renderContacts();
+  renderContacts(); renderPlaceList();
   closeAdd();
   view = c.place;
   openCard(c.id, true);
@@ -1230,7 +1974,764 @@ $('resetDemo').onclick = () => {
   renderContacts();
 };
 
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeAdd(); closeCard(); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeAdd(); closeEdit(); closeImport(); if (!themeDlg.classList.contains('hidden')) closeThemeDlg(); if (document.activeElement !== qEl) closeCard(); } });
+
+
+// ====== Места: список в меню и «Опиши место» ======
+function fillPlaceSelect(sel, value) {
+  sel.innerHTML = '';
+  PLACE_KEYS.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PLACES[k].title; sel.appendChild(o); });
+  if (value && PLACES[value]) sel.value = value;
+}
+function refreshPlaceUI() {
+  buildChips();
+  fillPlaceSelect($('f_place'), $('f_place').value);
+  fillPlaceSelect($('e_place'));
+  renderPlaceList();
+  renderContacts();
+}
+function renderPlaceList() {
+  const ul = $('placeList');
+  ul.innerHTML = '';
+  PLACE_KEYS.forEach(k => {
+    const p = PLACES[k];
+    const li = document.createElement('li'); li.className = 'plc';
+    const dot = document.createElement('div'); dot.className = 'dot'; dot.style.background = p.color; dot.style.width = dot.style.height = '14px';
+    const t = document.createElement('div'); t.className = 't';
+    t.appendChild(document.createTextNode(p.title));
+    const sm = document.createElement('small');
+    const n = contacts.filter(c => c.place === k).length;
+    sm.textContent = (p.custom ? 'своё' : 'основное') + ' · людей: ' + n;
+    t.appendChild(sm);
+    const show = document.createElement('button'); show.textContent = 'Показать';
+    show.onclick = () => { closeCard(); focusView(k); if (isNarrow()) setPanel(false); };
+    li.append(dot, t, show);
+    if (p.custom) {
+      const del = document.createElement('button'); del.textContent = 'Убрать';
+      del.onclick = () => {
+        const inside = contacts.filter(c => c.place === k);
+        const q = inside.length ? `Убрать «${p.title}»? Люди оттуда (${inside.length}) переедут в «Дом».` : `Убрать «${p.title}»?`;
+        if (!confirm(q)) return;
+        closeCard();
+        inside.forEach(c => { c.place = 'home'; });
+        removePlace(k);
+        persist();
+        inside.forEach(c => respawnContact(c.id));
+        if (view === k) focusView('all');
+        refreshPlaceUI();
+      };
+      li.appendChild(del);
+    }
+    ul.appendChild(li);
+  });
+}
+const PLACE_EXAMPLES = ['магазин на улице', 'двухэтажный дом', 'аптека «Здоровье»', 'школа', 'улица', 'Тату-салон «Игла»'];
+const placeText = $('pl_text');
+PLACE_EXAMPLES.forEach(x => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = x;
+  b.onclick = () => { placeText.value = x; updatePlacePreview(); };
+  $('pl_examples').appendChild(b);
+});
+function swatch(hex) { const s = document.createElement('span'); s.className = 'sw'; s.style.background = hexCss(hex); return s; }
+function line(box, label, ...nodes) {
+  const d = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = label + ': ';
+  d.appendChild(b);
+  nodes.forEach(n => d.appendChild(typeof n === 'string' ? document.createTextNode(n) : n));
+  box.appendChild(d);
+}
+function muted(t) { const s = document.createElement('span'); s.className = 'muted'; s.textContent = t; return s; }
+function updatePlacePreview() {
+  const box = $('pl_preview'); box.innerHTML = '';
+  const txt = placeText.value.trim();
+  if (!txt) { box.appendChild(muted('Здесь появится, что я понял из описания.')); return; }
+  const p = parsePlaceText(txt);
+  line(box, 'Тип', p.recognized ? KINDS_P[p.kind].title + (p.floors > 1 && p.kind === 'house' ? `, этажей: ${p.floors}` : '') : muted('не узнал — будет нейтральное здание'));
+  line(box, 'Подпись', p.title);
+}
+placeText.addEventListener('input', updatePlacePreview);
+updatePlacePreview();
+$('pl_add').onclick = () => {
+  const r = addPlaceFromText(placeText.value);
+  const msg = $('pl_msg');
+  if (!r.ok) { msg.textContent = r.msg; return; }
+  placeText.value = ''; updatePlacePreview();
+  refreshPlaceUI();
+  const p = PLACES[r.key];
+  msg.textContent = `Добавлено: «${p.title}». Оно стоит за пределами основного круга — нажми «Показать» или кнопку сверху.`;
+  closeCard(); focusView(r.key);
+  if (isNarrow()) { setPanel(false); showFound(`🏗 Добавлено: «${p.title}»`, null); setTimeout(() => { if (!UI.markId) hideFound(); }, 5000); }
+};
+$('addPlaceBtn').onclick = () => { setPanel(true); setTab('places'); if (!isNarrow()) setTimeout(() => placeText.focus(), 50); };
+
+// ====== Новый человек: «Быстро словами» ======
+const PERSON_EXAMPLES = [
+  'Аня, подруга из кафе, блондинка в красной куртке, +972 50 123 4567',
+  'Дима, коллега с работы, высокий, в очках, синяя футболка',
+  'Мама, дом, седые волосы, +972 52 765 4321',
+  'Лена, подруга из парка, рыжие волосы, зелёная куртка, шапка'
+];
+const descText = $('d_text');
+PERSON_EXAMPLES.forEach(x => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = x;
+  b.onclick = () => { descText.value = x; updatePersonPreview(); };
+  $('d_examples').appendChild(b);
+});
+const STYLE_NAMES = ['короткая', 'пучок', 'длинные волосы'];
+const ACC_NAMES = { glasses: 'очки', hat: 'шапка/кепка', beard: 'борода' };
+function defaultPlaceKey() { return view && PLACES[view] ? view : 'home'; }
+let idSeq = 0;
+function makeId() { return 'c-' + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 5); }
+let pendingLook = null;   // внешность из «Разобрать фразу» для ручной формы
+function lookFromParsed(r) {
+  const look = {};
+  if (r.look.hair != null) look.hair = hexCss(r.look.hair);
+  if (r.look.cloth != null) look.cloth = hexCss(r.look.cloth);
+  if (r.look.skin != null) look.skin = hexCss(r.look.skin);
+  if (r.look.style != null) look.style = r.look.style;
+  if (r.look.acc) look.acc = r.look.acc.slice();
+  if (r.look.hat != null) look.hat = hexCss(r.look.hat);
+  return look;
+}
+function describeParsed(r, placeKey, phone) {
+  const found = [], missing = [];
+  if (r.name) found.push('имя — ' + r.name); else missing.push('имя');
+  if (r.placeFound) found.push('место — ' + PLACES[r.place].title); else missing.push('место (поставлю «' + PLACES[placeKey].title + '»)');
+  if (phone) found.push('телефон — ' + phone); else missing.push('телефон');
+  if (r.username) found.push('Telegram — @' + r.username);
+  if (r.role) found.push('роль — ' + r.role);
+  const ap = [];
+  if (r.look.hair != null) ap.push('волосы');
+  if (r.look.cloth != null) ap.push('одежда');
+  if (r.look.skin != null) ap.push('кожа');
+  if (r.look.style != null) ap.push('причёска');
+  (r.look.acc || []).forEach(a => ap.push(ACC_NAMES[a]));
+  if (ap.length) found.push('внешность: ' + ap.join(', '));
+  return { found, missing };
+}
+function updatePersonPreview() {
+  const box = $('d_preview'); box.innerHTML = '';
+  const txt = descText.value.trim();
+  if (!txt) { box.appendChild(muted('Здесь появится, кого я понял из фразы.')); return; }
+  const r = parsePerson(txt);
+  const ph = normPhone($('d_phone').value);
+  line(box, 'Имя', r.name || muted('не указано — будет «Новый человек»'));
+  line(box, 'Телефон', (ph.ok && ph.value) || r.phone || muted('не нашёл'));
+  line(box, 'Место', r.placeFound ? PLACES[r.place].title : muted('не узнал — будет «' + PLACES[defaultPlaceKey()].title + '», потом можно поменять'));
+  if (r.role) line(box, 'Роль', r.role);
+  line(box, 'Волосы', r.look.hair != null ? swatch(r.look.hair) : muted('по умолчанию'));
+  line(box, 'Одежда', r.look.cloth != null ? swatch(r.look.cloth) : muted('по умолчанию'));
+  if (r.look.skin != null) line(box, 'Кожа', swatch(r.look.skin));
+  if (r.look.style != null) line(box, 'Причёска', STYLE_NAMES[r.look.style]);
+  if (r.look.acc) line(box, 'Аксессуары', r.look.acc.map(a => ACC_NAMES[a]).join(', '));
+  if (r.username) line(box, 'Telegram', '@' + r.username);
+  if (r.note) line(box, 'Заметка', r.note.length > 70 ? r.note.slice(0, 70) + '…' : r.note);
+}
+descText.addEventListener('input', updatePersonPreview);
+$('d_phone').addEventListener('input', updatePersonPreview);
+function setSeg(desc) {
+  $('segDesc').classList.toggle('on', desc);
+  $('segManual').classList.toggle('on', !desc);
+  $('descBox').classList.toggle('hidden', !desc);
+  $('addForm').classList.toggle('hidden', desc);
+}
+$('segDesc').onclick = () => setSeg(true);
+$('segManual').onclick = () => { setSeg(false); setTimeout(() => $('f_name').focus(), 30); };
+$('d_cancel').onclick = () => closeAdd();
+$('quickBtn').onclick = () => { openAdd(); if (isNarrow()) setPanel(false); };
+function addContactObj(c) {
+  contacts.push(c);
+  persist();
+  spawnActor(c);
+  renderContacts(); renderPlaceList();
+  closeAdd();
+  view = c.place;
+  openCard(c.id, true);
+}
+function readQuick() {
+  const err = $('d_err'); err.textContent = '';
+  const txt = descText.value.trim();
+  if (!txt) { err.textContent = 'Опиши человека одной фразой — например, как в примерах выше.'; return null; }
+  const r = parsePerson(txt);
+  const ph = normPhone($('d_phone').value);
+  if (!ph.ok) { err.textContent = 'Телефон: только цифры, пробелы, «+», скобки и дефис (6–15 цифр).'; return null; }
+  return { r, phone: ph.value || r.phone };
+}
+$('d_create').onclick = () => {
+  const q = readQuick(); if (!q) return;
+  const r = q.r;
+  addContactObj({
+    id: makeId(), name: r.name || 'Новый человек', place: r.place || defaultPlaceKey(),
+    phone: q.phone, username: r.username, note: r.note || (r.name ? '' : r.raw.slice(0, 140)), look: lookFromParsed(r)
+  });
+};
+$('d_parse').onclick = () => {
+  const q = readQuick(); if (!q) return;
+  const r = q.r, placeKey = r.place || defaultPlaceKey();
+  $('f_name').value = r.name;
+  fPlace.value = placeKey;
+  $('f_phone').value = q.phone;
+  $('f_user').value = r.username ? '@' + r.username : '';
+  $('f_note').value = r.note || (r.name ? '' : r.raw.slice(0, 140));
+  const look = lookFromParsed(r);
+  pendingLook = Object.keys(look).length ? look : null;
+  $('f_err').textContent = '';
+  const st = describeParsed(r, placeKey, q.phone);
+  $('f_status').textContent = 'Распознал: ' + st.found.join(' · ') + (st.missing.length ? '. Не нашёл: ' + st.missing.join(', ') : '') + '. Проверь поля и нажми «Добавить».';
+  setSeg(false);
+};
+
+// ====== Правка человека ======
+const editDlg = $('editDlg');
+let editId = null;
+function openEdit(id) {
+  const c = contacts.find(x => x.id === id); if (!c) return;
+  editId = id;
+  $('e_name').value = c.name; $('e_phone').value = c.phone || ''; $('e_user').value = c.username ? '@' + c.username : ''; $('e_note').value = c.note || '';
+  fillPlaceSelect($('e_place'), c.place);
+  const l = lookFor(c);
+  $('e_hair').value = hexCss(l.hair); $('e_cloth').value = hexCss(l.cloth); $('e_skin').value = hexCss(l.skin);
+  $('e_style').value = String(l.style);
+  $('e_err').textContent = '';
+  editDlg.classList.remove('hidden');
+}
+function closeEdit() { editDlg.classList.add('hidden'); editId = null; }
+$('e_cancel').onclick = closeEdit;
+editDlg.addEventListener('pointerdown', e => { if (e.target === editDlg) closeEdit(); });
+$('editForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = contacts.find(x => x.id === editId); if (!c) return closeEdit();
+  const name = $('e_name').value.trim().replace(/\s+/g, ' ');
+  const ph = normPhone($('e_phone').value), us = normUser($('e_user').value);
+  const err = $('e_err');
+  if (!name) { err.textContent = 'Имя не может быть пустым.'; return; }
+  if (!ph.ok) { err.textContent = 'Телефон: только цифры, пробелы, «+», скобки и дефис (6–15 цифр).'; return; }
+  if (!us.ok) { err.textContent = 'Username в Telegram: 5–32 символа, латиница, цифры и «_».'; return; }
+  c.name = name; c.phone = ph.value; c.username = us.value; c.note = $('e_note').value.trim().slice(0, 140);
+  if (PLACES[$('e_place').value]) c.place = $('e_place').value;
+  const oldLook = c.look || {};
+  c.look = { hair: $('e_hair').value, cloth: $('e_cloth').value, skin: $('e_skin').value, style: parseInt($('e_style').value, 10), acc: Array.isArray(oldLook.acc) ? oldLook.acc : [], hat: oldLook.hat };
+  c.demo = false;
+  persist();
+  closeEdit();
+  respawnContact(c.id);
+  renderContacts(); renderPlaceList();
+  if (cardId === c.id) renderCard(c);
+});
+
+// ====== Поиск внизу экрана: где человек стоит в мире ======
+const qEl = $('q'), resEl = $('results');
+let selIdx = -1, followTimer = null, markTimer = null, shownResults = [];
+function searchContacts(qs) {
+  const n = norm(qs).trim();
+  if (!n) return [];
+  const digits = qs.replace(/\D/g, '');
+  return contacts.map(c => {
+    const name = norm(c.name);
+    let score = 0;
+    if (name.startsWith(n)) score = 100;
+    else if (name.split(/\s+/).some(w => w.startsWith(n))) score = 80;
+    else if (name.includes(n)) score = 50;
+    else if (digits.length >= 3 && (c.phone || '').replace(/\D/g, '').includes(digits)) score = 40;
+    else if (c.username && norm(c.username).includes(n)) score = 30;
+    else if (norm(PLACES[c.place].title).startsWith(n)) score = 20;
+    return { c, score };
+  }).filter(x => x.score).sort((a, b) => b.score - a.score || a.c.name.localeCompare(b.c.name, 'ru')).slice(0, 8).map(x => x.c);
+}
+function hideResults() { resEl.classList.add('hidden'); selIdx = -1; }
+function renderResults() {
+  const v = qEl.value;
+  $('qClear').classList.toggle('hidden', !v);
+  if (!v.trim()) { hideResults(); return; }
+  hideFound();
+  shownResults = searchContacts(v);
+  resEl.innerHTML = '';
+  if (!shownResults.length) {
+    const d = document.createElement('div'); d.className = 'none'; d.textContent = 'Никого не нашли. Попробуй другое имя.'; resEl.appendChild(d);
+  }
+  shownResults.forEach((c, i) => {
+    const row = document.createElement('div'); row.className = 'res'; row.dataset.id = c.id;
+    const dot = document.createElement('div'); dot.className = 'dot'; dot.style.background = lookFor(c).color; dot.textContent = initial(c.name);
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name;
+    const sm = document.createElement('small'); sm.textContent = c.phone || (c.username ? '@' + c.username : 'без телефона'); nm.appendChild(sm);
+    const pl = document.createElement('div'); pl.className = 'pl'; pl.style.background = PLACES[c.place].color; pl.textContent = '📍 ' + PLACES[c.place].title;
+    row.append(dot, nm, pl);
+    row.onclick = () => locateContact(c.id);
+    resEl.appendChild(row);
+  });
+  resEl.classList.remove('hidden');
+  selIdx = shownResults.length ? 0 : -1;
+  markSel();
+}
+function markSel() { [...resEl.querySelectorAll('.res')].forEach((r, i) => r.classList.toggle('sel', i === selIdx)); }
+qEl.addEventListener('input', renderResults);
+qEl.addEventListener('focus', () => { if (qEl.value.trim()) renderResults(); });
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (shownResults.length) { selIdx = (selIdx + 1) % shownResults.length; markSel(); } }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (shownResults.length) { selIdx = (selIdx - 1 + shownResults.length) % shownResults.length; markSel(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); const c = shownResults[Math.max(0, selIdx)]; if (c) locateContact(c.id); }
+  else if (e.key === 'Escape') { qEl.value = ''; renderResults(); qEl.blur(); }
+});
+$('qClear').onclick = () => { qEl.value = ''; renderResults(); clearMark(); qEl.focus(); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#dock')) hideResults(); });
+
+function showFound(text, cardFor) {
+  $('foundTxt').textContent = text;
+  $('foundCard').classList.toggle('hidden', !cardFor);
+  $('foundCard').onclick = () => cardFor && openCard(cardFor, true);
+  $('found').classList.remove('hidden');
+}
+function hideFound() { $('found').classList.add('hidden'); }
+function setMark(id) {
+  UI.markId = id;
+  clearTimeout(markTimer);
+  markTimer = setTimeout(() => { if (UI.markId === id) clearMark(); }, 25000);
+}
+function clearMark() { UI.markId = null; hideFound(); }
+$('foundClose').onclick = clearMark;
+function locateContact(id) {
+  const c = contacts.find(x => x.id === id); if (!c) return;
+  closeCard();
+  hideResults();
+  setMark(id);
+  followId = id; view = c.place; highlightChips();
+  radiusGoal = Math.min(radius, isNarrow() ? 20 : 15);
+  clearTimeout(followTimer);
+  followTimer = setTimeout(() => { if (followId === id && cardId !== id) followId = null; }, 5000);
+  qEl.value = c.name; $('qClear').classList.remove('hidden');
+  qEl.blur();
+  showFound(`📍 ${c.name} — сейчас в месте «${PLACES[c.place].title}»`, id);
+}
+
+// ====== Стиль мира: применение и окно выбора ======
+function applyTheme(key, persistIt) {
+  if (!THEMES[key]) key = 'classic';
+  themeKey = key; THEME = THEMES[key];
+  const T = THEME;
+  scene.background.setHex(T.sky);
+  scene.fog.color.setHex(T.fog[0]); scene.fog.near = T.fog[1]; scene.fog.far = T.fog[2];
+  hemi.color.setHex(T.hemi[0]); hemi.groundColor.setHex(T.hemi[1]); hemi.intensity = T.hemi[2];
+  sun.color.setHex(T.sun[0]); sun.intensity = T.sun[1]; sun.position.set(T.sun[2][0], T.sun[2][1], T.sun[2][2]);
+  gradTex.image.data.set(T.grad); gradTex.needsUpdate = true;
+  paintGrass(ground.material.map.image, mulberry32(77), T.grass);
+  ground.material.map.needsUpdate = true;
+  themed.forEach(o => o.m.color.setHex(tintHex(o.base)));
+  glowList.forEach(o => o.m.color.setHex(T[o.role] != null ? T[o.role] : o.base));
+  outlineMat.color.setHex(T.outline);
+  roomLight.intensity = T.room;
+  stars.visible = !!T.stars;
+  moon.visible = !!T.moon;
+  if (T.moonColor != null) moon.material.color.setHex(T.moonColor);
+  clouds.visible = !!T.clouds;
+  document.body.dataset.theme = key;
+  document.body.classList.toggle('dark', !!T.dark);
+  document.body.style.setProperty('--blue', T.accent);
+  document.body.style.background = hexCss(T.sky);
+  document.documentElement.style.background = hexCss(T.sky);
+  $('styleNow').textContent = 'Сейчас: ' + T.icon + ' ' + T.title;
+  if (persistIt) saveJSON(THEME_KEY, key);
+}
+const themeDlg = $('themeDlg');
+let askTheme = loadJSON(THEME_ASK_KEY) !== false;
+let themeAtOpen = themeKey;
+function renderThemeDlg() {
+  const grid = $('themeGrid'); grid.innerHTML = '';
+  THEME_KEYS.forEach(k => {
+    const T = THEMES[k];
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'themeCard' + (k === themeKey ? ' on' : ''); b.dataset.theme = k;
+    const pv = document.createElement('div'); pv.className = 'pv';
+    pv.style.background = 'linear-gradient(' + T.pv[0] + ' 0 55%, ' + T.pv[1] + ' 55% 100%)';
+    pv.textContent = T.icon;
+    const tx = document.createElement('div'); tx.className = 'tx';
+    const bb = document.createElement('b'); bb.textContent = T.title;
+    tx.appendChild(bb); tx.appendChild(document.createTextNode(T.desc));
+    b.append(pv, tx);
+    b.onclick = () => { applyTheme(k, true); renderThemeDlg(); };
+    grid.appendChild(b);
+  });
+  $('askTheme').checked = askTheme;
+  $('themeOk').textContent = themeKey === themeAtOpen ? 'Продолжить с текущим: ' + THEMES[themeKey].title : 'Готово — оставить «' + THEMES[themeKey].title + '»';
+}
+function openThemeDlg(first) {
+  themeAtOpen = themeKey;
+  $('themeTitle').textContent = first ? '🎨 Выбери стиль своего мира' : '🎨 Стиль мира';
+  renderThemeDlg();
+  themeDlg.classList.remove('hidden');
+}
+function closeThemeDlg() { themeDlg.classList.add('hidden'); saveJSON(THEME_KEY, themeKey); }
+$('themeOk').onclick = closeThemeDlg;
+themeDlg.addEventListener('pointerdown', e => { if (e.target === themeDlg) closeThemeDlg(); });
+$('askTheme').onchange = () => { askTheme = $('askTheme').checked; saveJSON(THEME_ASK_KEY, askTheme); };
+$('styleBtn').onclick = () => openThemeDlg(false);
+$('styleBtn2').onclick = () => openThemeDlg(false);
+applyTheme(themeKey, false);
+const firstRun = loadJSON(THEME_KEY) == null;
+if (askTheme || firstRun) openThemeDlg(firstRun);
+
+// ====== Импорт контактов из файла (.vcf, .csv) ======
+const MAX_IMPORT = 200;
+function fileMsg(text, bad) {
+  const el = $('files_msg');
+  el.textContent = text || '';
+  el.classList.toggle('hidden', !text);
+  el.classList.toggle('badmsg', !!bad);
+}
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(fr.error || new Error('Не удалось прочитать файл'));
+    fr.onload = () => {
+      const buf = fr.result;
+      let txt;
+      try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e) { try { txt = new TextDecoder('windows-1251').decode(buf); } catch (e2) { txt = new TextDecoder('utf-8').decode(buf); } }
+      resolve(txt.replace(/^\uFEFF/, ''));
+    };
+    fr.readAsArrayBuffer(file);
+  });
+}
+function unescVc(s) { return s.replace(/\\([nN,;\\])/g, (m, ch) => (ch === 'n' || ch === 'N') ? ' ' : ch); }
+function splitUnesc(s, sep) {
+  const out = []; let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && i + 1 < s.length) { cur += ch + s[i + 1]; i++; }
+    else if (ch === sep) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function decodeQP(s, charset) {
+  const bytes = [], enc = new TextEncoder(), chars = Array.from(s.replace(/=\r?\n/g, ''));
+  const isHex = x => /^[0-9A-Fa-f]$/.test(x || '');
+  for (let i = 0; i < chars.length; i++) {
+    if (chars[i] === '=' && isHex(chars[i + 1]) && isHex(chars[i + 2])) { bytes.push(parseInt(chars[i + 1] + chars[i + 2], 16)); i += 2; }
+    else enc.encode(chars[i]).forEach(b => bytes.push(b));
+  }
+  const arr = new Uint8Array(bytes);
+  try { return new TextDecoder((charset || 'utf-8').toLowerCase()).decode(arr); } catch (e) { return new TextDecoder('utf-8').decode(arr); }
+}
+function parseVcf(text) {
+  text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const raw = text.split('\n'), lines = [];
+  for (let i = 0; i < raw.length; i++) {
+    let ln = raw[i];
+    if (/^[ \t]/.test(ln) && lines.length) { lines[lines.length - 1] += ln.replace(/^[ \t]/, ''); continue; }
+    if (/^[^:]*QUOTED-PRINTABLE/i.test(ln)) while (/=$/.test(ln) && i + 1 < raw.length) { i++; ln = ln.slice(0, -1) + raw[i]; }
+    lines.push(ln);
+  }
+  const cards = []; let cur = null;
+  for (const ln of lines) {
+    const ci = ln.indexOf(':');
+    if (ci < 0) continue;
+    const hp = ln.slice(0, ci).split(';');
+    let val = ln.slice(ci + 1);
+    const name = hp[0].trim().replace(/^.*\./, '').toUpperCase();
+    const params = hp.slice(1).map(p => p.trim().toUpperCase());
+    if (name === 'BEGIN' && /VCARD/i.test(val)) { cur = { tels: [], fn: '', n: '', note: '', org: '', cat: '', user: '' }; continue; }
+    if (name === 'END') { if (cur) cards.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    if (params.some(p => /QUOTED-PRINTABLE/.test(p))) {
+      const cs = params.find(p => p.indexOf('CHARSET=') === 0);
+      val = decodeQP(val, cs ? cs.slice(8) : 'utf-8');
+    }
+    if (name === 'FN') cur.fn = unescVc(val).trim();
+    else if (name === 'N') { const p = splitUnesc(val, ';').map(x => unescVc(x).trim()); cur.n = [p[1], p[2], p[0]].filter(Boolean).join(' '); }
+    else if (name === 'TEL') cur.tels.push({ v: unescVc(val).replace(/^tel:/i, '').trim(), pref: params.some(p => /PREF/.test(p)), cell: params.some(p => /CELL|MOBILE/.test(p)) });
+    else if (name === 'NOTE') cur.note += (cur.note ? ' ' : '') + unescVc(val).trim();
+    else if (name === 'ORG' || name === 'TITLE') cur.org += (cur.org ? ' ' : '') + splitUnesc(val, ';').map(x => unescVc(x).trim()).filter(Boolean).join(' ');
+    else if (name === 'CATEGORIES') cur.cat = unescVc(val).trim();
+    else if (!cur.user) { const tm = val.match(/t\.me\/([A-Za-z][A-Za-z0-9_]{4,31})/i); if (tm) cur.user = tm[1]; }
+  }
+  return cards.map(c => {
+    const tel = c.tels.find(x => x.pref) || c.tels.find(x => x.cell) || c.tels[0];
+    return { name: (c.fn || c.n || c.org || '').trim(), phone: tel ? tel.v : '', username: c.user, note: c.note, hint: (c.org + ' ' + c.cat).trim(), placeText: '' };
+  });
+}
+function detectDelim(text) {
+  let line = '', inQ = false;
+  for (const ch of text) {
+    if (ch === '"') inQ = !inQ;
+    if (!inQ && (ch === '\n' || ch === '\r')) { if (line.trim()) break; line = ''; continue; }
+    line += ch;
+  }
+  const cnt = { ',': 0, ';': 0, '\t': 0 };
+  inQ = false;
+  for (const ch of line) { if (ch === '"') inQ = !inQ; else if (!inQ && ch in cnt) cnt[ch]++; }
+  const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  return cnt[best] > 0 ? best : ',';
+}
+function parseCsvRows(text, d) {
+  const rows = []; let row = [], cur = '', inQ = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; } else cur += ch; }
+    else if (ch === '"' && cur.trim() === '') { inQ = true; cur = ''; }
+    else if (ch === d) { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); cur = '';
+      if (row.some(x => x.trim() !== '')) rows.push(row);
+      row = [];
+    } else cur += ch;
+  }
+  row.push(cur);
+  if (row.some(x => x.trim() !== '')) rows.push(row);
+  return rows;
+}
+function csvRole(h) {
+  const n = norm(h).replace(/[^a-zа-я0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n || /phonetic/.test(n)) return null;
+  if (/(^| )(type|label|тип|метка)( |$)/.test(n)) return null;
+  if (/telegram|телеграм|username|юзернейм|^tg$/.test(n)) return 'user';
+  if (/phone|^tel|telephone|mobile|(^| )cell|телефон|номер|(^| )моб/.test(n)) return 'phone';
+  if (/^(first name|given name|имя|first|given)$/.test(n)) return 'given';
+  if (/^(last name|family name|surname|фамилия|last)$/.test(n)) return 'family';
+  if (/^(middle name|additional name|отчество|middle)$/.test(n)) return 'middle';
+  if (/^(name|full name|display name|fn|фио|контакт|contact|полное имя|имя фамилия|имя и фамилия)$/.test(n)) return 'full';
+  if (/^(место|place|location|where|локация|группа|group|category|категория)$/.test(n)) return 'place';
+  if (/note|заметк|комментар|comment|описание|description/.test(n)) return 'note';
+  if (/organization|company|организация|компания/.test(n)) return 'org';
+  return null;
+}
+function parseCsv(text) {
+  text = String(text || '').replace(/^\uFEFF/, '');
+  if (!text.trim()) return [];
+  const rows = parseCsvRows(text, detectDelim(text));
+  if (!rows.length) return [];
+  let roles = rows[0].map(csvRole), data = rows.slice(1);
+  const known = ['full', 'given', 'family', 'phone', 'place', 'note', 'user'];
+  if (!roles.some(r => known.indexOf(r) >= 0)) { roles = ['full', 'phone', 'place', 'note']; data = rows; }
+  return data.map(row => {
+    const all = role => row.filter((c, i) => roles[i] === role).map(c => String(c || '').trim()).filter(Boolean);
+    const first = role => all(role)[0] || '';
+    const name = first('full') || [first('given'), first('middle'), first('family')].filter(Boolean).join(' ');
+    return { name, phone: first('phone'), username: first('user'), note: first('note'), hint: first('org'), placeText: first('place') };
+  });
+}
+function cleanPhone(s) {
+  s = String(s || '').trim().replace(/^tel:/i, '').replace(/^['’"]+/, '');
+  const m = s.match(/\+?\d[\d\s().-]{4,}\d/);
+  if (!m) return '';
+  let plus = m[0].charAt(0) === '+', d = m[0].replace(/\D/g, '');
+  if (!plus && d.indexOf('00') === 0 && d.length > 8) { plus = true; d = d.slice(2); }
+  if (d.length < 6 || d.length > 15) return '';
+  return (plus ? '+' : '') + d;
+}
+const phoneKey = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : d; };
+function placeFromWords(txt) {
+  const n = norm(txt).trim();
+  if (!n) return null;
+  for (const k of PLACE_KEYS) { const tt = norm(PLACES[k].title); if (n === tt || n.indexOf(tt) >= 0) return k; }
+  const d = detectPlace(n);
+  return d.found ? d.key : null;
+}
+function planImport(items, opts) {
+  opts = opts || {};
+  const defPlace = PLACES[opts.defPlace] ? opts.defPlace : 'home';
+  const withoutPhone = opts.withoutPhone !== false;
+  const phones = new Set(), names = new Map();
+  contacts.forEach(c => {
+    const k = phoneKey(c.phone); if (k) phones.add(k);
+    const n = norm(c.name).trim();
+    if (!names.has(n)) names.set(n, []);
+    names.get(n).push(k);
+  });
+  const res = { total: items.length, add: [], dups: 0, noName: 0, noPhone: 0, cut: false };
+  items.forEach(it => {
+    const name = String(it.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) { res.noName++; return; }
+    const phone = cleanPhone(it.phone), pk = phoneKey(phone);
+    const un = normUser(it.username || ''), username = un.ok ? un.value : '';
+    const nk = norm(name).trim(), same = names.get(nk);
+    if ((pk && phones.has(pk)) || (same && (!pk || same.indexOf('') >= 0 || same.indexOf(pk) >= 0))) { res.dups++; return; }
+    if (!phone && !username) { res.noPhone++; if (!withoutPhone) return; }
+    if (pk) phones.add(pk);
+    if (!names.has(nk)) names.set(nk, []);
+    names.get(nk).push(pk);
+    let place = it.placeText ? placeFromWords(it.placeText) : null;
+    if (!place) { const d = detectPlace(norm((it.note || '') + ' ' + (it.hint || ''))); if (d.found) place = d.key; }
+    res.add.push({ id: makeId(), name, place: place || defPlace, phone, username, note: String(it.note || '').replace(/\s+/g, ' ').trim().slice(0, 140) });
+  });
+  if (res.add.length > MAX_IMPORT) { res.add.length = MAX_IMPORT; res.cut = true; }
+  return res;
+}
+const importDlg = $('importDlg');
+let importItems = null, importName = '', importPlan = null;
+function stat(label, n) { const d = document.createElement('div'); d.className = 'stat'; d.appendChild(document.createTextNode(label + ': ')); const b = document.createElement('b'); b.textContent = n; d.appendChild(b); return d; }
+function renderImportPlan() {
+  importPlan = planImport(importItems, { defPlace: $('imp_place').value, withoutPhone: $('imp_nophone').checked });
+  const p = importPlan;
+  $('imp_file').textContent = 'Файл: ' + importName;
+  const st = $('imp_stats'); st.innerHTML = '';
+  st.append(stat('Найдено', p.total), stat('Новых', p.add.length), stat('Дубликаты (пропущу)', p.dups), stat('Без телефона', p.noPhone));
+  if (p.noName) st.appendChild(stat('Без имени (пропущу)', p.noName));
+  const ul = $('imp_list'); ul.innerHTML = '';
+  p.add.slice(0, 6).forEach(c => {
+    const li = document.createElement('li');
+    li.appendChild(document.createTextNode(c.name));
+    const sm = document.createElement('small'); sm.textContent = PLACES[c.place].title + (c.phone ? ' · ' + c.phone : '');
+    li.appendChild(sm); ul.appendChild(li);
+  });
+  if (p.add.length > 6) { const li = document.createElement('li'); li.textContent = '…и ещё ' + (p.add.length - 6); ul.appendChild(li); }
+  $('imp_note').textContent = p.cut ? 'За один раз добавляю не больше ' + MAX_IMPORT + ' контактов — остальные можно импортировать вторым файлом.' : 'Место определяю по заметке и колонке «место»; если не нашёл — ставлю в выбранное выше.';
+  $('imp_ok').textContent = p.add.length ? 'Добавить ' + p.add.length : 'Нечего добавлять';
+  $('imp_ok').disabled = !p.add.length;
+  $('imp_err').textContent = '';
+}
+function openImportDlg() {
+  fillPlaceSelect($('imp_place'), 'home');
+  renderImportPlan();
+  importDlg.classList.remove('hidden');
+}
+function closeImport() { importDlg.classList.add('hidden'); importItems = null; importPlan = null; }
+$('imp_place').onchange = renderImportPlan;
+$('imp_nophone').onchange = renderImportPlan;
+$('imp_cancel').onclick = closeImport;
+importDlg.addEventListener('pointerdown', e => { if (e.target === importDlg) closeImport(); });
+$('imp_ok').onclick = () => {
+  if (!importPlan || !importPlan.add.length) return;
+  const plan = importPlan, name = importName;
+  closeCard();
+  plan.add.forEach(c => { contacts.push(c); spawnActor(c); });
+  persist();
+  renderContacts(); renderPlaceList();
+  closeImport();
+  fileMsg('Добавлено контактов: ' + plan.add.length + ' (из файла «' + name + '»). Пропущено дубликатов: ' + plan.dups + '. Найди их во вкладке «Люди» или через поиск внизу.');
+};
+async function onImportFile(file) {
+  if (!file) return;
+  fileMsg('');
+  if (file.size > 8 * 1024 * 1024) { fileMsg('Файл слишком большой (больше 8 МБ).', true); return; }
+  if (/\.json$/i.test(file.name)) { fileMsg('Это файл копии мира (.json). Для него есть кнопка «Загрузить копию мира».', true); return; }
+  let text;
+  try { text = await readFileText(file); } catch (e) { fileMsg('Не удалось прочитать файл.', true); return; }
+  let items;
+  try { items = (/\.vcf$/i.test(file.name) || /^\s*BEGIN:VCARD/i.test(text)) ? parseVcf(text) : parseCsv(text); }
+  catch (e) { fileMsg('Не получилось разобрать файл: ' + (e.message || e), true); return; }
+  if (!items.length) { fileMsg('В файле не нашлось контактов. Нужен .vcf или .csv с именами и телефонами.', true); return; }
+  importItems = items; importName = file.name;
+  openImportDlg();
+}
+$('importBtn').onclick = () => { $('importFile').value = ''; $('importFile').click(); };
+$('importFile').onchange = e => onImportFile(e.target.files && e.target.files[0]);
+
+// ====== Копия мира (.json) ======
+const BACKUP_VERSION = 1;
+function buildBackup() {
+  return {
+    app: 'phone-house', version: BACKUP_VERSION, savedAt: new Date().toISOString(),
+    theme: themeKey, askThemeOnOpen: askTheme,
+    contacts: contacts.map(c => ({ ...c })), places: customDefs.map(d => ({ ...d })),
+    avatar: { ...S }, homeItems: items.map(i => i.key)
+  };
+}
+function backupFileName() {
+  const d = new Date();
+  return 'phone-house-backup-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+}
+function downloadBackup() {
+  const data = JSON.stringify(buildBackup(), null, 1), fname = backupFileName();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+  a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return fname;
+}
+function cleanLook(l) {
+  if (!l || typeof l !== 'object') return undefined;
+  const o = {};
+  ['hair', 'cloth', 'skin', 'hat'].forEach(k => { if (typeof l[k] === 'string' && /^#[0-9a-f]{6}$/i.test(l[k])) o[k] = l[k]; });
+  if (Number.isInteger(l.style) && l.style >= 0 && l.style <= 2) o.style = l.style;
+  if (Array.isArray(l.acc)) o.acc = l.acc.filter(a => a === 'glasses' || a === 'hat' || a === 'beard').slice(0, 3);
+  return Object.keys(o).length ? o : undefined;
+}
+function validateBackup(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return { ok: false, error: 'Это не файл копии мира.' };
+  if (b.app !== 'phone-house') return { ok: false, error: 'Это не копия «Мой мир 3D» (нет метки phone-house).' };
+  if (!Number.isInteger(b.version) || b.version < 1) return { ok: false, error: 'В копии нет номера версии.' };
+  if (b.version > BACKUP_VERSION) return { ok: false, error: 'Копия сделана более новой версией приложения (формат ' + b.version + ').' };
+  if (!Array.isArray(b.contacts)) return { ok: false, error: 'В копии нет списка контактов.' };
+  if (b.contacts.length > 3000) return { ok: false, error: 'Слишком много контактов в копии (больше 3000).' };
+  const places = [], usedSlots = new Set(), usedKeys = new Set();
+  (Array.isArray(b.places) ? b.places : []).forEach(d => {
+    if (d && typeof d === 'object' && KINDS_P[d.kind] && Number.isInteger(d.slot) && SLOTS[d.slot] && !usedSlots.has(d.slot) &&
+        typeof d.title === 'string' && d.title.trim() && typeof d.key === 'string' && /^p-[A-Za-z0-9_-]{1,24}$/.test(d.key) && !usedKeys.has(d.key)) {
+      usedSlots.add(d.slot); usedKeys.add(d.key);
+      places.push({
+        key: d.key, kind: d.kind, slot: d.slot, title: d.title.slice(0, 30),
+        floors: Number.isInteger(d.floors) ? Math.max(0, Math.min(6, d.floors)) : KINDS_P[d.kind].floors,
+        text: String(d.text || d.title).slice(0, 80)
+      });
+    }
+  });
+  const okPlaces = new Set(['home', 'club', 'cafe', 'work', 'park'].concat(places.map(p => p.key)));
+  const usedIds = new Set(), cs = [];
+  b.contacts.forEach(c => {
+    if (!c || typeof c !== 'object' || typeof c.name !== 'string') return;
+    const name = c.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!name) return;
+    let id = typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id) && !usedIds.has(c.id) ? c.id : makeId();
+    usedIds.add(id);
+    const ph = normPhone(String(c.phone || '')), us = normUser(String(c.username || ''));
+    const o = { id, name, place: typeof c.place === 'string' && okPlaces.has(c.place) ? c.place : 'home', phone: ph.ok ? ph.value : '', username: us.ok ? us.value : '', note: String(c.note || '').slice(0, 140) };
+    if (c.demo === true) o.demo = true;
+    const lk = cleanLook(c.look); if (lk) o.look = lk;
+    cs.push(o);
+  });
+  const avatar = {};
+  if (b.avatar && typeof b.avatar === 'object') sliderKeys.forEach(k => { if (typeof b.avatar[k] === 'number' && isFinite(b.avatar[k])) avatar[k] = b.avatar[k]; });
+  const homeItems = (Array.isArray(b.homeItems) ? b.homeItems : []).filter(k => KINDS[k]).slice(0, 12);
+  return { ok: true, data: { contacts: cs, places, theme: THEMES[b.theme] ? b.theme : null, ask: typeof b.askThemeOnOpen === 'boolean' ? b.askThemeOnOpen : null, avatar, homeItems, savedAt: String(b.savedAt || ''), skipped: b.contacts.length - cs.length } };
+}
+function applyBackup(data) {
+  closeCard(); clearMark();
+  [...actors.keys()].forEach(despawnActor);
+  customDefs.slice().forEach(d => removePlace(d.key));
+  data.places.forEach(d => { customDefs.push(d); installPlace(d); });
+  saveJSON(PLACES_KEY, customDefs);
+  contacts = data.contacts;
+  persist();
+  contacts.forEach(spawnActor);
+  sliderKeys.forEach(k => {
+    if (typeof data.avatar[k] !== 'number') return;
+    const el = $('s_' + k);
+    el.value = Math.min(parseFloat(el.max), Math.max(parseFloat(el.min), data.avatar[k]));
+    el.dispatchEvent(new Event('input'));
+  });
+  while (items.length) removeLast();
+  data.homeItems.forEach(k => addItem(k));
+  if (data.ask != null) { askTheme = data.ask; saveJSON(THEME_ASK_KEY, askTheme); }
+  if (data.theme) applyTheme(data.theme, true);
+  refreshPlaceUI();
+  focusView('all');
+}
+$('backupSave').onclick = () => {
+  const f = downloadBackup();
+  fileMsg('Копия сохранена: ' + f + ' (ищи в папке «Загрузки»). В ней ' + contacts.length + ' чел., своих мест: ' + customDefs.length + ', стиль: ' + THEMES[themeKey].title + '.');
+};
+$('backupLoad').onclick = () => { $('backupFile').value = ''; $('backupFile').click(); };
+$('backupFile').onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  fileMsg('');
+  if (file.size > 20 * 1024 * 1024) { fileMsg('Файл слишком большой.', true); return; }
+  let obj;
+  try { obj = JSON.parse(await readFileText(file)); } catch (err) { fileMsg('Не получилось прочитать копию: файл повреждён или это не .json.', true); return; }
+  const v = validateBackup(obj);
+  if (!v.ok) { fileMsg(v.error, true); return; }
+  const d = v.data;
+  const q = 'Загрузить копию' + (d.savedAt ? ' от ' + d.savedAt.slice(0, 10) : '') + '? Людей: ' + d.contacts.length + ', своих мест: ' + d.places.length + (d.theme ? ', стиль: ' + THEMES[d.theme].title : '') + '.\nТекущий мир будет заменён.';
+  if (!confirm(q)) return;
+  applyBackup(d);
+  fileMsg('Копия загружена: людей ' + d.contacts.length + ', своих мест ' + d.places.length + (d.skipped ? ', пропущено неисправных записей: ' + d.skipped : '') + '. Всё сохранено в браузере.');
+};
+
+refreshPlaceUI();
 
 // ====== Ресайз ======
 window.addEventListener('resize', () => {
@@ -1252,6 +2753,7 @@ function frame() {
   tvScreens.forEach(m => m.color.setHSL(0.56 + Math.sin(t * 0.6) * 0.04, 0.75, 0.55 + Math.sin(t * 2) * 0.05));
   clubTiles.forEach((m, i) => m.color.setHSL((t * 0.25 + i * 0.25) % 1, 1, 0.5));
   clubTiles.ball.rotation.y = t * 0.8;
+  if (clouds.visible) clouds.rotation.y = t * 0.004;
   clubTiles.lights[0].position.x = Math.sin(t * 1.3) * 3;
   clubTiles.lights[1].position.x = -Math.sin(t * 1.3) * 3;
   updateCamera(dt);
@@ -1271,7 +2773,12 @@ window.__phoneHouse = {
     return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
   },
   actors: () => [...actors.keys()],
-  focusView, openCard
+  places: () => PLACE_KEYS.slice(),
+  contacts: () => contacts.map(c => ({ ...c })),
+  focusView, openCard,
+  // для автотестов
+  parsePerson, parseVcf, parseCsv, planImport, buildBackup, validateBackup, applyBackup, applyTheme, themes: () => THEME_KEYS.slice(), theme: () => themeKey,
+  placeInfo: k => PLACES[k] ? { title: PLACES[k].title, custom: !!PLACES[k].custom } : null, hexCss
 };
 </script>
 </body>
